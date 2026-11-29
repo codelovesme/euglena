@@ -374,8 +374,9 @@ UiQuickSheet { title ∈ Any, actions ∈ Array, picks ∈ Array, no ∈ Any } =
 
 | A row that opens its quick actions when held (`hold`: the particle; a
 | right click is the same): its words are not selected and the phone's
-| own menu does not open, and it sinks a little while pressed so the
-| finger feels it land. The row keeps its own tap.
+| own menu does not open, and it takes a brighter ground while pressed —
+| a colour, never a movement (the owner, 2026-11-29: a row that sinks
+| looks fake). The row keeps its own tap.
 UiHold { node ∈ Any, hold ∈ Any } =>
     on = {}
     if node.on ∈ Object, on = node.on
@@ -800,7 +801,8 @@ UiBaseStyles =>
             ".ui-overlay" = { position = "fixed", inset = "0", "z-index" = "1000", display = "flex", "align-items" = "center", "justify-content" = "center", padding = m.space_m, "box-sizing" = "border-box" }
             ".ui-scrim" = { position = "absolute", inset = "0", background = "rgba(0,0,0,.58)" }
             ".ui-dialog" = { position = "relative", display = "flex", "flex-direction" = "column", gap = ".7rem", width = "min(34rem, 100%)", "max-height" = "min(85vh, 44rem)", overflow = "auto", "overscroll-behavior" = "contain", padding = m.space_m, "box-sizing" = "border-box", color = c.fg, background = c.panel, border = "1px solid " + c.line, "border-radius" = m.radius_card, "box-shadow" = "0 16px 44px rgba(0,0,0,.5)", "text-align" = "left" }
-            ".ui-confirm-overlay" = { "align-items" = "flex-end", padding = ".5rem .5rem calc(.5rem + env(safe-area-inset-bottom, 0px))" }
+            "html:has(.ui-confirm-overlay)" = { overflow = "hidden" }
+            ".ui-confirm-overlay" = { "touch-action" = "none", "overscroll-behavior" = "contain", "align-items" = "flex-end", padding = ".5rem .5rem calc(.5rem + env(safe-area-inset-bottom, 0px))" }
             ".ui-confirm" = { position = "relative", display = "flex", "flex-direction" = "column", gap = ".5rem", width = "min(26rem, 100%)" }
             ".ui-ask-card" = { display = "flex", "flex-direction" = "column", overflow = "hidden", background = c.bg, border = "1px solid " + c.line, "border-radius" = "14px", "box-shadow" = "0 12px 40px rgba(0,0,0,.3)", "text-align" = "center" }
             ".ui-ask-head" = { display = "flex", "flex-direction" = "column", gap = ".35rem", padding = "1rem 1.1rem .95rem" }
@@ -852,8 +854,8 @@ UiBaseStyles =>
             ".ui-actions" = { "-webkit-user-select" = "none", "user-select" = "none", "-webkit-touch-callout" = "none" }
             ".ui-quick .ui-quick-pick" = { display = "flex", "flex-direction" = "column", gap = ".4rem", padding = ".7rem 1rem .85rem", "border-top" = "1px solid " + c.line }
             ".ui-quick .ui-quick-label" = { color = c.muted, "font-size" = m.meta }
-            ".ui-holdable" = { "-webkit-user-select" = "none", "user-select" = "none", "-webkit-touch-callout" = "none", "-webkit-tap-highlight-color" = "transparent", transition = "transform .12s ease" }
-            ".ui-holdable:active" = { transform = "scale(.98)" }
+            ".ui-holdable" = { "-webkit-user-select" = "none", "user-select" = "none", "-webkit-touch-callout" = "none", "-webkit-tap-highlight-color" = "transparent" }
+            ".ui-holdable:active" = { background = c.line }
             ".ui-seg-dot" = { display = "inline-block", width = ".5rem", height = ".5rem", "border-radius" = m.radius_pill, "flex-shrink" = "0" }
             ".ui-toast" = { position = "fixed", top = "calc(env(safe-area-inset-top, 0px) + 4.35rem)", left = "50%", transform = "translateX(-50%)", "z-index" = "1001", padding = ".4rem .9rem", "border-radius" = m.radius_pill, background = c.panel, color = c.fg, border = "1px solid " + c.line, "box-shadow" = "0 6px 20px rgba(0,0,0,.35)", "font-size" = ".85rem", "white-space" = "nowrap", "pointer-events" = "none" }
             ".ui-toast.ok" = { color = c.health }
