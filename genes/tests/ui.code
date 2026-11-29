@@ -342,3 +342,26 @@ assert sheet_card.children[1].attrs.class = "ui-ask-line"
 assert sheet_card.children[1].on.click = { _class = "Restore", id = 1 }
 assert sheet_card.children[2].attrs.class = "ui-ask-line danger"
 assert acts.value.children[1].children[1].children = ["Cancel"]
+
+| Held: a row's quick actions — Open first, then a row of picks per pick.
+emit UiQuickSheet { title = "Water the plants", actions = [{ label = "Open", click = { _class = "QuickOpen", id = 7 }, danger = false }], picks = [{ label = "Status", items = [{ label = "To do", click = "A", picked = true, dot = null }, { label = "Done", click = "B", picked = false, dot = null }] }], no = "QuickClose" } to this get quick
+assert quick.value.children[0].on.click = "QuickClose"
+assert quick.value.children[1].attrs.class = "ui-confirm ui-actions ui-quick"
+quick_card = quick.value.children[1].children[0]
+assert quick_card.children[0].children[0].children = ["Water the plants"]
+assert quick_card.children[1].children = ["Open"]
+assert quick_card.children[1].on.click = { _class = "QuickOpen", id = 7 }
+assert quick_card.children[2].attrs.class = "ui-quick-pick"
+assert quick_card.children[2].children[0].children = ["Status"]
+assert quick_card.children[2].children[1].attrs.class = "ui-seg"
+assert quick_card.children[2].children[1].children[0].attrs.class = "ui-seg-option picked"
+assert quick_card.children[2].children[1].children[1].on.click = "B"
+
+| A held row keeps its tap and its class, and gains the hold.
+emit UiHold { node = { tag = "li", attrs = { class = "task" }, on = { click = "Tap" }, children = [] }, hold = { _class = "Held", id = 7 } } to this get held
+assert held.value.attrs.class = "task ui-holdable"
+assert held.value.on.click = "Tap"
+assert held.value.on.longpress = { _class = "Held", id = 7 }
+emit UiHold { node = { tag = "div", attrs = {}, children = [] }, hold = "Held" } to this get bare_row
+assert bare_row.value.attrs.class = "ui-holdable"
+assert bare_row.value.on.longpress = "Held"
