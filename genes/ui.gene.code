@@ -335,23 +335,45 @@ UiActionSheet { title ∈ Any, note ∈ Any, actions ∈ Array, no ∈ Any } =>
     }
 
 | A row's quick actions, opened by holding it (To Do, 2026-11-29): the
-| same bottom sheet as `UiActionSheet` — the thing's name, its lines
-| (`actions`: [{ label, click, danger }], Open first) — then a row of
-| picks per `picks` ([{ label, items }], `items` as `UiSegmented` takes
-| them: a status, a day), and Cancel below. A pick does its thing and the
-| app closes the sheet; nothing here is asked twice, so nothing that
-| loses work belongs in it.
-UiQuickSheet { title ∈ Any, actions ∈ Array, picks ∈ Array, no ∈ Any } =>
-    lines = [{ tag = "div", attrs = { class = "ui-ask-head" }, children = [{ tag = "h2", attrs = { class = "ui-ask-title" }, children = [title] }] }]
+| thing's name and a line about it (`note`: its state and its day), then
+| a row of tiles per `picks` ([{ label, items }]; an item is { label,
+| click, picked, icon, sub } — `icon` an element drawn above the word,
+| `sub` a small line under it, `picked` the one that is true now, lit in
+| the accent), then its lines (`actions`: [{ label, click, icon }], Open
+| among them, a row with its icon and ›), and Cancel below. A pick does
+| its thing and the app closes the sheet; nothing here is asked twice,
+| so nothing that loses work belongs in it.
+UiQuickSheet { title ∈ Any, note ∈ Any, actions ∈ Array, picks ∈ Array, no ∈ Any } =>
+    head = [{ tag = "h2", attrs = { class = "ui-ask-title" }, children = [title] }]
+    if note ∈ String and note ≠ "", head += [{ tag = "p", attrs = { class = "ui-ask-note" }, children = [note] }]
+    lines = [{ tag = "div", attrs = { class = "ui-ask-head" }, children = head }]
+    loop pick over picks
+        tiles = []
+        loop item over pick.items
+            class = "ui-quick-option"
+            pressed = "false"
+            if item.picked = true
+                class = "ui-quick-option picked"
+                pressed = "true"
+            parts = []
+            if item.icon ≠ null, parts += [item.icon]
+            parts += [{ tag = "span", attrs = { class = "ui-quick-word" }, children = [item.label] }]
+            if item.sub ∈ String and item.sub ≠ "", parts += [{ tag = "small", attrs = { class = "ui-quick-sub" }, children = [item.sub] }]
+            on = {}
+            if item.click ≠ null, on = { click = item.click }
+            tiles += [{ tag = "button", attrs = { class = class, type = "button", "aria-pressed" = pressed }, on = on, children = parts }]
+        lines += [{
+                tag = "div"
+                attrs = { class = "ui-quick-pick" }
+                children = [{ tag = "span", attrs = { class = "ui-quick-label" }, children = [pick.label] }, { tag = "div", attrs = { class = "ui-quick-row", role = "group", "aria-label" = pick.label }, children = tiles }]
+            }]
     loop one over actions
-        class = "ui-ask-line"
-        if one.danger = true, class = "ui-ask-line danger"
+        parts = []
+        if one.icon ≠ null, parts += [one.icon]
+        parts += [{ tag = "span", attrs = { class = "ui-quick-word" }, children = [one.label] }, { tag = "span", attrs = { class = "ui-quick-chev", "aria-hidden" = "true" }, children = ["›"] }]
         on = {}
         if one.click ≠ null, on = { click = one.click }
-        lines += [{ tag = "button", attrs = { class = class, type = "button" }, on = on, children = [one.label] }]
-    loop pick over picks
-        emit UiSegmented { items = pick.items, label = pick.label } to this get seg
-        lines += [{ tag = "div", attrs = { class = "ui-quick-pick" }, children = [{ tag = "span", attrs = { class = "ui-quick-label" }, children = [pick.label] }, seg.value] }]
+        lines += [{ tag = "button", attrs = { class = "ui-quick-line", type = "button" }, on = on, children = parts }]
     no_on = {}
     if no ≠ null, no_on = { click = no }
     return Node {
@@ -855,8 +877,19 @@ UiBaseStyles =>
             ".ui-seg-option.picked, .ui-seg-option.picked:hover" = { color = c.fg, background = c.line, "font-weight" = "600", "box-shadow" = "0 1px 3px rgba(0,0,0,.45)" }
             ".ui-seg-option:focus-visible, .ui-add:focus-visible, .ui-row.pressable:focus-visible, .ui-menu-item:focus-visible" = { outline = focus, "outline-offset" = "2px" }
             ".ui-actions" = { "-webkit-user-select" = "none", "user-select" = "none", "-webkit-touch-callout" = "none" }
-            ".ui-quick .ui-quick-pick" = { display = "flex", "flex-direction" = "column", gap = ".4rem", padding = ".7rem 1rem .85rem", "border-top" = "1px solid " + c.line }
-            ".ui-quick .ui-quick-label" = { color = c.muted, "font-size" = m.meta }
+            ".ui-quick .ui-quick-pick" = { display = "flex", "flex-direction" = "column", gap = ".55rem", padding = ".75rem .6rem .9rem", "border-top" = "1px solid " + c.line, "text-align" = "left" }
+            ".ui-quick .ui-quick-label" = { color = c.muted, "font-size" = m.label, "font-weight" = "600", "letter-spacing" = ".06em", "text-transform" = "uppercase", "margin-left" = ".4rem" }
+            ".ui-quick .ui-quick-row" = { display = "grid", "grid-auto-flow" = "column", "grid-auto-columns" = "minmax(0,1fr)", gap = ".3rem" }
+            ".ui-quick .ui-quick-option" = { display = "flex", "flex-direction" = "column", "align-items" = "center", "justify-content" = "center", gap = ".2rem", "min-width" = "0", "min-height" = "3.4rem", padding = ".35rem .1rem", margin = "0", font = "inherit", "font-size" = ".84rem", color = c.fg, background = c.panel, border = "0", "border-radius" = ".65rem", "box-shadow" = "none", cursor = "pointer" }
+            ".ui-quick .ui-quick-option:hover" = { background = c.hover }
+            ".ui-quick .ui-quick-option.picked, .ui-quick .ui-quick-option.picked:hover" = { color = c.accent, background = c.accent_soft, "box-shadow" = "inset 0 0 0 1px " + c.accent }
+            ".ui-quick .ui-quick-option svg" = { display = "block", width = "1.1rem", height = "1.1rem", "flex-shrink" = "0" }
+            ".ui-quick .ui-quick-word" = { "max-width" = "100%", overflow = "hidden", "text-overflow" = "ellipsis", "white-space" = "nowrap" }
+            ".ui-quick .ui-quick-sub" = { color = c.muted, "font-size" = ".74rem" }
+            ".ui-quick .ui-quick-line" = { display = "flex", "align-items" = "center", gap = ".75rem", width = "100%", "min-height" = "3.3rem", padding = "0 1.1rem", margin = "0", font = "inherit", "font-size" = "1.05rem", color = c.accent, background = "transparent", border = "0", "border-top" = "1px solid " + c.line, "border-radius" = "0", "text-align" = "left", cursor = "pointer" }
+            ".ui-quick .ui-quick-line:hover" = { background = c.hover }
+            ".ui-quick .ui-quick-line svg" = { display = "block", width = "1.2rem", height = "1.2rem", "flex-shrink" = "0" }
+            ".ui-quick .ui-quick-chev" = { "margin-left" = "auto", color = c.muted, "font-size" = "1.2rem" }
             ".ui-holdable" = { "-webkit-user-select" = "none", "user-select" = "none", "-webkit-touch-callout" = "none", "-webkit-tap-highlight-color" = "transparent" }
             ".ui-holdable:active" = { background = c.line }
             ".ui-seg-dot" = { display = "inline-block", width = ".5rem", height = ".5rem", "border-radius" = m.radius_pill, "flex-shrink" = "0" }
