@@ -590,7 +590,9 @@ UiItemCard { lead ∈ Any, title ∈ Any, meta ∈ Any, stripe ∈ Any, trail �
     return Node { value = { tag = "div", attrs = { class = class }, children = parts } }
 
 | The one "+" of a list, at the bottom in the middle, where the thumb is.
-| Open (its `UiDial` shown) it says ×.
+| Open (its `UiDial` shown) it says ×. A ring in the text colour rims it,
+| as the dial's own buttons are rimmed (the owner, 2026-11-29). A list
+| under it leaves room at its end so its last line is not covered.
 UiFab { label ∈ Any, open ∈ Any, click ∈ Any } =>
     icon = "plus"
     expanded = "false"
@@ -928,7 +930,7 @@ UiBaseStyles =>
             ".ui-item-title" = { overflow = "hidden", "text-overflow" = "ellipsis", "white-space" = "nowrap" }
             ".ui-item-meta" = { display = "flex", gap = ".45rem", "align-items" = "center", overflow = "hidden", "white-space" = "nowrap", "text-overflow" = "ellipsis", color = c.muted, "font-size" = m.meta }
             ".ui-item-trail" = { color = c.muted, "font-size" = "1.3rem", "line-height" = "1", "flex-shrink" = "0" }
-            ".ui-fab" = { position = "fixed", left = "50%", bottom = "calc(1.75rem + env(safe-area-inset-bottom, 0px))", transform = "translateX(-50%)", "z-index" = "15", display = "inline-flex", "align-items" = "center", "justify-content" = "center", width = "3.4rem", height = "3.4rem", padding = "0", color = "#ffffff", background = c.accent, border = "0", "border-radius" = "50%", "box-shadow" = "0 6px 18px rgba(0,0,0,.3)", cursor = "pointer" }
+            ".ui-fab" = { position = "fixed", left = "50%", bottom = "calc(1.75rem + env(safe-area-inset-bottom, 0px))", transform = "translateX(-50%)", "z-index" = "15", display = "inline-flex", "align-items" = "center", "justify-content" = "center", width = "3.4rem", height = "3.4rem", padding = "0", color = "#ffffff", background = c.accent, border = "2px solid " + c.fg, "box-sizing" = "border-box", "border-radius" = "50%", "box-shadow" = "0 6px 18px rgba(0,0,0,.3)", cursor = "pointer" }
             ".ui-fab .ui-icon" = { width = "1.7rem", height = "1.7rem" }
             ".ui-dial-scrim" = { position = "fixed", inset = "0", "z-index" = "14", background = "rgba(8,11,18,.45)" }
             ".ui-dial" = { position = "fixed", left = "50%", bottom = "calc(6.25rem + env(safe-area-inset-bottom, 0px))", transform = "translateX(-50%)", "z-index" = "15", display = "flex", "flex-direction" = "column", "align-items" = "center", gap = ".6rem" }
