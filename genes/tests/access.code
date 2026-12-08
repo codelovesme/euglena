@@ -5,6 +5,11 @@
 
 link "../access.gene.code"
 
+| The gene speaks to `store` and `auth`; here both are this program, so
+| the stubs below answer.
+store = this
+auth = this
+
 sent = []
 token = ""
 drawn = 0
