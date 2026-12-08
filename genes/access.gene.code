@@ -16,39 +16,40 @@
 |
 | and "" until the answer has arrived.
 |
-| Two handlers are the application's to call:
+| **It never sends anything itself**, as the outbox does not: the
+| application holds the token and the connection to auth, and sends what
+| this gene makes. Two handlers are the application's to call:
 |
-|   AccessAsk { app, classes }   ask auth about these classes of `app`
-|                                (the application's name at the door)
-|   AccessOf { class }           → AccessIs { answer } — one of the words
+|   AccessRequest { app, classes, token }  → AccessRequested { particle }
+|                       what to send to auth — `app` is the application's
+|                       name at the door, `token` "" for a visitor
+|   AccessOf { class }  → AccessIs { answer } — one of the words
+|
+| so asking is two lines in the application:
+|
+|   emit AccessRequest { app = "feedback", classes = [...], token = held } to this get request
+|   emit Send { particle = request.particle } to auth
 |
 | and one is the application's to write, which this gene calls when the
 | answer arrives:
 |
-|   AccessChanged                draw again
+|   AccessChanged       draw again
 |
 | `AccessAnswer` is auth's reply, landing here by its class. Every handler
 | begins with `Access` because a gene's handlers join the program-wide
-| table.
-|
-| Needs two aliases named as every application here names them: `store`
-| (storage, where the shell keeps `id:token`) and `auth` (net_client to
-| auth).
+| table. No aliases needed.
 
 access_app = ""
 access_items = []
 
-AccessAsk { app ∈ String, classes ∈ Array } =>
+| What goes to auth: through its open door for a visitor, with the token
+| for a reader who is signed in. The application sends it.
+AccessRequest { app ∈ String, classes ∈ Array, token ∈ String } =>
     access_app = app
-    token = ""
-    emit Get { key = "id:token" } to store get kept
-    if kept.value ∈ String, token = kept.value
     asked = MayIUse { app = app, classes = classes }
     if token = ""
-        emit Send { particle = Open { particle = asked } } to auth get sent
-        return AccessAsking { ok = sent.ok }
-    emit Send { particle = Impulse { token = token, particle = asked } } to auth get sent
-    return AccessAsking { ok = sent.ok }
+        return AccessRequested { particle = Open { particle = asked } }
+    return AccessRequested { particle = Impulse { token = token, particle = asked } }
 
 AccessAnswer { app ∈ Any, items ∈ Any } =>
     if app ≠ access_app
