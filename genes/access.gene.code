@@ -1,0 +1,66 @@
+| What this reader may use of one application, feature by feature
+| (my-euglena-apps ticket 391).
+|
+| A feature is a particle class of the application's service, and the
+| rules about who may send it live in `auth`. A page asks once which of
+| its features this reader may use and draws from the answer: a button
+| shown, hidden, or turned into "Sign in to use this". The answer is only
+| for drawing — the door checks every call again, so nothing here is
+| trusted, and a page that got it wrong is refused, not let through.
+|
+| Each feature is one of three words:
+|
+|   "allowed"      this reader may use it
+|   "sign_in"      a visitor, and signing in may let them
+|   "not_allowed"  signed in, and not for them (an admin's, say)
+|
+| and "" until the answer has arrived.
+|
+| Two handlers are the application's to call:
+|
+|   AccessAsk { app, classes }   ask auth about these classes of `app`
+|                                (the application's name at the door)
+|   AccessOf { class }           → AccessIs { answer } — one of the words
+|
+| and one is the application's to write, which this gene calls when the
+| answer arrives:
+|
+|   AccessChanged                draw again
+|
+| `AccessAnswer` is auth's reply, landing here by its class. Every handler
+| begins with `Access` because a gene's handlers join the program-wide
+| table.
+|
+| Needs two aliases named as every application here names them: `store`
+| (storage, where the shell keeps `id:token`) and `auth` (net_client to
+| auth).
+
+access_app = ""
+access_items = []
+
+AccessAsk { app ∈ String, classes ∈ Array } =>
+    access_app = app
+    token = ""
+    emit Get { key = "id:token" } to store get kept
+    if kept.value ∈ String, token = kept.value
+    asked = MayIUse { app = app, classes = classes }
+    if token = ""
+        emit Send { particle = Open { particle = asked } } to auth get sent
+        return AccessAsking { ok = sent.ok }
+    emit Send { particle = Impulse { token = token, particle = asked } } to auth get sent
+    return AccessAsking { ok = sent.ok }
+
+AccessAnswer { app ∈ Any, items ∈ Any } =>
+    if app ≠ access_app
+        return AccessNoted
+    if items ∉ Array
+        return AccessNoted
+    access_items = items
+    emit AccessChanged to this
+    return AccessNoted
+
+AccessOf { class ∈ String } =>
+    loop one over access_items
+        if one.class = class
+            return AccessIs { answer = one.answer }
+    return AccessIs { answer = "" }
