@@ -39,16 +39,22 @@ access_app = ""
 access_items = []
 
 AccessAsk { app ∈ String, classes ∈ Array } =>
-    access_app = app
     token = ""
     emit Get { key = "id:token" } to store get kept
     if kept.value ∈ String, token = kept.value
+    emit AccessRequest { app = app, classes = classes, token = token } to this get request
+    emit Send { particle = request.particle } to auth get sent
+    return AccessAsking { ok = sent.ok }
+
+| What goes to auth: through its open door for a visitor, with the token
+| for a reader who is signed in. Kept apart from the sending so it can be
+| checked without a network.
+AccessRequest { app ∈ String, classes ∈ Array, token ∈ String } =>
+    access_app = app
     asked = MayIUse { app = app, classes = classes }
     if token = ""
-        emit Send { particle = Open { particle = asked } } to auth get sent
-        return AccessAsking { ok = sent.ok }
-    emit Send { particle = Impulse { token = token, particle = asked } } to auth get sent
-    return AccessAsking { ok = sent.ok }
+        return AccessRequested { particle = Open { particle = asked } }
+    return AccessRequested { particle = Impulse { token = token, particle = asked } }
 
 AccessAnswer { app ∈ Any, items ∈ Any } =>
     if app ≠ access_app

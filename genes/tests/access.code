@@ -1,25 +1,12 @@
-| The access gene, exercised as a fixture: what a page is told before and
-| after auth's answer, and that an answer about another application is
-| not taken for this one's. `store` and `auth` are stubbed: there is no
-| browser storage and no auth here.
+| The access gene, exercised as a fixture: what goes to auth for a visitor
+| and for a reader who is signed in, what a page is told before and after
+| the answer, and that an answer about another application is not taken
+| for this one's. Only the handlers that touch no `store` and no `auth`
+| are driven: a fixture here runs with no modules at all.
 
 link "../access.gene.code"
 
-| The gene speaks to `store` and `auth`; here both are this program, so
-| the stubs below answer.
-store = this
-auth = this
-
-sent = []
-token = ""
 drawn = 0
-
-Get { key ∈ String } =>
-    return Value { value = token }
-
-Send { particle ∈ Any } =>
-    sent += [particle]
-    return Sent { ok = true }
 
 AccessChanged =>
     drawn = drawn + 1
@@ -30,11 +17,15 @@ emit AccessOf { class = "ListFeedback" } to this get before
 assert before.answer = ""
 
 | A visitor asks through auth's open door.
-emit AccessAsk { app = "feedback", classes = ["SendFeedback", "ListFeedback"] } to this get asking
-assert asking.ok
-assert sent[0]._class = "Open"
-assert sent[0].particle._class = "MayIUse"
-assert sent[0].particle.app = "feedback"
+emit AccessRequest { app = "feedback", classes = ["SendFeedback", "ListFeedback"], token = "" } to this get visitor
+assert visitor.particle._class = "Open"
+assert visitor.particle.particle._class = "MayIUse"
+assert visitor.particle.particle.app = "feedback"
+
+| Signed in: the token rides on an Impulse.
+emit AccessRequest { app = "feedback", classes = ["ListFeedback"], token = "t0k" } to this get reader
+assert reader.particle._class = "Impulse"
+assert reader.particle.token = "t0k"
 
 | The answer arrives, the page is asked to draw, and each class has its word.
 emit AccessAnswer { app = "feedback", items = [{ class = "SendFeedback", answer = "allowed" }, { class = "ListFeedback", answer = "sign_in" }] } to this
@@ -51,9 +42,3 @@ emit AccessAnswer { app = "todo", items = [{ class = "SendFeedback", answer = "n
 assert drawn = 1
 emit AccessOf { class = "SendFeedback" } to this get still
 assert still.answer = "allowed"
-
-| Signed in: the token rides on an Impulse.
-token = "t0k"
-emit AccessAsk { app = "feedback", classes = ["ListFeedback"] } to this
-assert sent[1]._class = "Impulse"
-assert sent[1].token = "t0k"
