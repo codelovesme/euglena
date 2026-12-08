@@ -43,7 +43,7 @@ access_app = ""
 access_items = []
 
 | What goes to auth: through its open door for a visitor, with the token
-| for a reader who is signed in. Kept apart from the sending so it can be
+| for a reader who is signed in. The application sends it.
 AccessRequest { app ∈ String, classes ∈ Array, token ∈ String } =>
     access_app = app
     asked = MayIUse { app = app, classes = classes }
