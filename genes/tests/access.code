@@ -42,3 +42,19 @@ emit AccessAnswer { app = "todo", items = [{ class = "SendFeedback", answer = "n
 assert drawn = 1
 emit AccessOf { class = "SendFeedback" } to this get still
 assert still.answer = "allowed"
+
+| A refusal on the plan is the way to the Plan page; any other is said as is.
+emit AccessRefusal { reason = "upgrade needed" } to this get not_on_plan
+assert not_on_plan.upgrade
+assert not_on_plan.href = "/id/plan"
+assert not_on_plan.label = "Upgrade"
+emit AccessRefusal { reason = "limit reached" } to this get used_up
+assert used_up.upgrade
+assert used_up.text = "You have used what your plan includes for now."
+emit AccessRefusal { reason = "admin access required" } to this get other
+assert not other.upgrade
+assert other.text = "admin access required"
+assert other.href = ""
+emit AccessRefusal { reason = null } to this get nothing
+assert not nothing.upgrade
+assert nothing.text = ""
