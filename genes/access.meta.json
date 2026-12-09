@@ -1,7 +1,7 @@
 {
   "id": "euglena/access",
   "title": "Access",
-  "purpose": "Asks auth which features of an application this reader may use — allowed, sign in, or not allowed — so a page can show, hide or explain each one.",
+  "purpose": "Asks auth which features of an application this reader may use — allowed, sign in, or not allowed — so a page can show, hide or explain each one — and turns a refusal on the reader's plan into the way to the Plan page.",
   "triggers": [
     {
       "kind": "manual"

@@ -8,11 +8,13 @@
 | for drawing — the door checks every call again, so nothing here is
 | trusted, and a page that got it wrong is refused, not let through.
 |
-| Each feature is one of three words:
+| Each feature is one of these words:
 |
 |   "allowed"      this reader may use it
 |   "sign_in"      a visitor, and signing in may let them
 |   "not_allowed"  signed in, and not for them (an admin's, say)
+|   "upgrade"      not on this reader's plan
+|   "limit"        on their plan, and used up for now
 |
 | and "" until the answer has arrived.
 |
@@ -24,6 +26,9 @@
 |                       what to send to auth — `app` is the application's
 |                       name at the door, `token` "" for a visitor
 |   AccessOf { class }  → AccessIs { answer } — one of the words
+|   AccessRefusal { reason } → AccessRefusalIs { upgrade, text, href, label }
+|                       a call the door refused, read: the way to a plan
+|                       when the plan is why
 |
 | so asking is two lines in the application:
 |
@@ -65,3 +70,21 @@ AccessOf { class ∈ String } =>
         if one.class = class
             return AccessIs { answer = one.answer }
     return AccessIs { answer = "" }
+
+| A call the door refused (`Forbidden { reason }`), read for the person.
+| Auth refuses on a plan in two words — "upgrade needed" (the plan does not
+| have it) and "limit reached" (used up for now) — and both are a way
+| forward, not an error: `upgrade` is true, `text` says why in plain words,
+| and `href`/`label` are the link to the Plan page in ID. Any other reason
+| is not about the plan: `upgrade` is false and `text` is the reason as
+| given. The application draws it in its own look.
+access_plan_page = "/id/plan"
+
+AccessRefusal { reason ∈ Any } =>
+    if reason = "upgrade needed"
+        return AccessRefusalIs { upgrade = true, text = "This is part of a paid plan.", href = access_plan_page, label = "Upgrade" }
+    if reason = "limit reached"
+        return AccessRefusalIs { upgrade = true, text = "You have used what your plan includes for now.", href = access_plan_page, label = "Upgrade" }
+    text = ""
+    if reason ∈ String, text = reason
+    return AccessRefusalIs { upgrade = false, text = text, href = "", label = "" }
