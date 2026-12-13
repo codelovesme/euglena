@@ -250,6 +250,33 @@ assert pill.value.children[1].attrs["aria-label"] = "Remove tag Reports"
 emit UiPill { path = null, label = "Health", remove = null, remove_label = null } to this get bare_pill
 assert bare_pill.value.children = [{ tag = "span", attrs = { class = "ui-pill-name" }, children = ["Health"] }]
 
+| The filter pill: name and count reopen the picking page, × lets go.
+emit UiFilterPill { label = "Life", count = 4, open = "OpenCategories", open_label = "Change category", clear = "ClearCategory", clear_label = "Remove category filter" } to this get filter
+assert filter.value.attrs.class = "ui-filter-pill"
+assert filter.value.children[0].attrs = { class = "ui-filter-pill-name", type = "button", "aria-label" = "Change category" }
+assert filter.value.children[0].on.click = "OpenCategories"
+assert filter.value.children[0].children = [{ tag = "strong", children = ["Life"] }, { tag = "span", attrs = { class = "ui-filter-pill-count" }, children = ["4"] }]
+assert filter.value.children[1].attrs["aria-label"] = "Remove category filter"
+assert filter.value.children[1].on.click = "ClearCategory"
+emit UiFilterPill { label = "Work", count = null, open = null, open_label = null, clear = null, clear_label = null } to this get bare_filter
+assert bare_filter.value.children = [{ tag = "button", attrs = { class = "ui-filter-pill-name", type = "button" }, on = {}, children = [{ tag = "strong", children = ["Work"] }] }]
+
+| The avatar: the letter, a picture over it, and the large size.
+emit UiAvatar { letter = "F", picture = "", size = "" } to this get face
+assert face.value = { tag = "span", attrs = { class = "ui-avatar" }, children = [{ tag = "span", attrs = { "aria-hidden" = "true" }, children = ["F"] }] }
+emit UiAvatar { letter = "F", picture = "/me.jpg", size = "large" } to this get photo_face
+assert photo_face.value.attrs.class = "ui-avatar large"
+assert photo_face.value.children[0].tag = "img"
+assert photo_face.value.children[0].attrs.src = "/me.jpg"
+emit UiAvatar { letter = null, picture = null, size = null } to this get nobody
+assert nobody.value.children[0].children = ["?"]
+
+| The shell's icons are the gene's.
+emit UiIcon { name = "apps" } to this get apps_icon
+assert apps_icon.value.tag = "svg"
+emit UiIcon { name = "filter" } to this get filter_icon
+assert filter_icon.value.tag = "svg"
+
 emit UiPageHead { title = "Tags", note = "8 tags", action = "edit" } to this get page_head
 assert page_head.value.children[0].children = [{ tag = "h1", attrs = { class = "ui-page-title" }, children = ["Tags"] }, "edit"]
 assert page_head.value.children[1].children = ["8 tags"]
@@ -374,3 +401,10 @@ assert held.value.on.longpress = { _class = "Held", id = 7 }
 emit UiHold { node = { tag = "div", attrs = {}, children = [] }, hold = "Held" } to this get bare_row
 assert bare_row.value.attrs.class = "ui-holdable"
 assert bare_row.value.on.longpress = "Held"
+
+| ── From the shell (ticket 423) ────────────────────────
+
+emit UiBaseStyles to this get shell_styles
+loop name over [".ui-filter-pill", ".ui-filter-pill-name", ".ui-filter-pill-count", ".ui-filter-pill-x", ".ui-icon-button.on", ".ui-avatar", ".ui-avatar.large", ".ui-avatar img"]
+    assert shell_styles.value[name] ∈ Object
+assert shell_styles.value[".ui-avatar"].background = "#2f81f7"
