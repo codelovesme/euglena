@@ -53,6 +53,17 @@ assert del.value.children[0].children[0].attrs.d = "M5 7h14m-9 4v6m4-6v6M9 7V4h6
 
 | ── Choosing ───────────────────────────────────────────
 
+emit UiTabBar { items = [{ label = "Listings", icon = "list", click = "BackToList", picked = true, dot = false }, { label = "Negotiations", icon = "swap", click = "OpenNegotiations", picked = false, dot = true }] } to this get bar
+assert bar.value.attrs.class = "ui-tabbar-room"
+assert bar.value.children[0].tag = "nav"
+assert bar.value.children[0].attrs.class = "ui-tabbar"
+tab_row = bar.value.children[0].children[0]
+assert tab_row.children[0].attrs = { class = "ui-tabbar-tab picked", type = "button", "aria-current" = "page" }
+assert tab_row.children[0].children[1].children = ["Listings"]
+assert tab_row.children[1].attrs["aria-label"] = "Negotiations, something waits for you"
+assert tab_row.children[1].children[1].attrs.class = "ui-tabbar-dot"
+assert tab_row.children[1].on.click = "OpenNegotiations"
+
 emit UiTabs { items = [{ label = "House", click = { _class = "Tab", id = "house" }, picked = true }, { label = "Devices", click = { _class = "Tab", id = "devices" }, picked = false }] } to this get tabs
 assert tabs.value.tag = "nav"
 assert tabs.value.attrs.class = "ui-tabs"
@@ -179,7 +190,7 @@ emit UiBaseStyles to this get light
 assert light.value[".ui-button.primary"].background = "#0969da"
 assert light.value[".ui-card"].background = "#f6f8fa"
 | Every class a component draws has its rule.
-loop name over [".ui-button", ".ui-icon-button", ".ui-tabs", ".ui-tab", ".ui-chips", ".ui-chip", ".ui-field", ".ui-field-label", ".ui-card", ".ui-section-head", ".ui-status-line", ".ui-dot", ".ui-empty", ".ui-overlay", ".ui-scrim", ".ui-dialog", ".ui-dialog-head", ".ui-dialog-foot", ".ui-divider", ".ui-bar", ".ui-bar-fill", ".ui-spark", ".ui-spark-chart", ".ui-page", ".ui-icon"]
+loop name over [".ui-button", ".ui-icon-button", ".ui-tabs", ".ui-tab", ".ui-tabbar", ".ui-tabbar-tab", ".ui-tabbar-dot", ".ui-chips", ".ui-chip", ".ui-field", ".ui-field-label", ".ui-card", ".ui-section-head", ".ui-status-line", ".ui-dot", ".ui-empty", ".ui-overlay", ".ui-scrim", ".ui-dialog", ".ui-dialog-head", ".ui-dialog-foot", ".ui-divider", ".ui-bar", ".ui-bar-fill", ".ui-spark", ".ui-spark-chart", ".ui-page", ".ui-icon"]
     assert light.value[name] ∈ Object
 
 
