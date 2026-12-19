@@ -324,8 +324,12 @@ assert sheet_dark.value[".ui-menu-item.danger"].color = "#f85149"
 assert sheet_dark.value[".ui-add"]["border"] = "1px dashed #30363d"
 emit UseTheme { name = "light" } to this
 emit UiBaseStyles to this get sheet_light
-assert sheet_light.value[".ui-add"].color = "#0969da"
-assert sheet_light.value[".ui-add:hover"].background = "#ddf4ff"
+| Adding carries no colour, and neither does a filter that is on (2026-12-19).
+assert sheet_light.value[".ui-add"].color = "#1f2328"
+assert sheet_light.value[".ui-add:hover"].background = "#eaeef2"
+assert sheet_light.value[".ui-row-add"]["border-style"] = "dashed"
+assert sheet_light.value[".ui-filter-pill"].background = "#d0d7de"
+assert sheet_light.value[".ui-icon-button.on"].color = "#1f2328"
 emit UseTheme { name = "dark" } to this
 
 | ── Screens (2026-11-27) ───────────────────────────────
