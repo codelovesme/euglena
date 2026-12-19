@@ -50,15 +50,13 @@
 |   `UiMenu` with `place = "above-end"`), the foot's only control, at its
 |   right (the owner, 2026-11-27); a delete is the menu's one red line
 |   and asks first (`UiConfirmPopup`). Adding to an item is a `UiAddButton`.
-| - **Cards lead down, the last page is where things are set** (the owner,
-|   2026-12-19, for every app and not only Settings). A level that leads
-|   somewhere shows `UiItemCard`s, each with what it holds now in its
-|   second line ("Dark · icons"), and a tap goes one page down, as many
-|   levels as the thing has. The last page has no more levels: its
-|   settings are all open on it, each a `UiChoices` card whose round
-|   choices are set with one tap, or a field in place, and save
-|   themselves — To Do's list and its task page. A choice is never behind
-|   a tap of its own there, and a popup is not a level.
+| - **A card is a door to a page** (the owner, 2026-12-19, for every app
+|   and not only Settings). A `UiItemCard` with a "›" opens a page, and its
+|   second line says what is behind it now ("Icons · bar shown"). A page
+|   that would hold one choice alone gets no door: that choice stands open
+|   where the door would be, as a `UiChoices` card set with one tap that
+|   saves itself. The rule is the same at every depth — a page may hold
+|   doors and open choices side by side. A choice never waits in a popup.
 | - **Not a copy of iOS** (the owner, 2026-12-19): no joined bar of
 |   segments, no one box of rows with lines between, no question with a
 |   separate Cancel card. Cards apart, round icons with their word.
@@ -71,6 +69,14 @@
 |   uncoloured pill (`primary`, or `UiWideAction` under a text box); a
 |   pick is raised in grey, the "+" is plain, and a delete's button is no
 |   other colour: its question says what it does.
+| - **Adding is uncoloured too** (the owner, 2026-12-19, on To Do): every
+|   "add" (`UiAddButton`, `UiListAdd`) is a dashed frame in the text's
+|   colour, the dashes saying "nothing here yet"; a filter that is on
+|   (`UiFilterPill`, an icon button's `on`) is raised in grey.
+| - **What a thing holds is cards as well** (the same day): a task's
+|   subtasks, a tree's tags are cards apart with the dashed "add" card
+|   last, never one box with lines between. Where several can be picked,
+|   the picked card is raised in grey and its box holds a ✓; no accent.
 | - **Picking** from many (tags, folders, files) is a `UiSheet`; a dialog
 |   only asks. What can be done to one thing that has no page of its own
 |   (a file in the trash) is a `UiActionSheet` its row's tap opens.
@@ -627,7 +633,7 @@ UiMenu { label ∈ Any, items ∈ Array, close ∈ Any, place ∈ Any } =>
     if close ≠ null, scrim_on = { click = close }
     return Node { value = [{ tag = "div", attrs = { class = "ui-menu-scrim" }, on = scrim_on, children = [] }, { tag = "div", attrs = { class = class, role = "menu", "aria-label" = label }, children = rows }] }
 
-| Every "add" looks the same (ticket 353): dashed, accent text, 44 px —
+| Every "add" looks the same (ticket 353): dashed, the text's colour, 44 px —
 | "+ Add tag", "+ Due", the attachment adds. `icon` (a `UiIcon` name)
 | takes the word's colour; without one the label carries its "+".
 UiAddButton { label ∈ Any, icon ∈ Any, click ∈ Any } =>
@@ -1110,8 +1116,8 @@ UiBaseStyles =>
             ".ui-menu-item" = { display = "flex", "align-items" = "center", gap = ".6rem", "min-height" = m.tap, padding = "0 1rem", font = "inherit", "font-size" = ".95rem", "text-align" = "left", color = c.fg, background = "transparent", border = "0", cursor = "pointer" }
             ".ui-menu-item:hover" = { background = c.hover }
             ".ui-menu-item.danger" = { color = c.danger }
-            ".ui-add" = { display = "inline-flex", "align-items" = "center", "justify-content" = "center", gap = ".45rem", "min-height" = m.tap, padding = "0 .85rem", "box-sizing" = "border-box", font = "inherit", "font-size" = ".95rem", "font-weight" = "500", color = c.accent, background = "transparent", border = "1px dashed " + c.line, "border-radius" = m.radius_chip, cursor = "pointer" }
-            ".ui-add:hover" = { "border-color" = c.accent, background = c.accent_soft }
+            ".ui-add" = { display = "inline-flex", "align-items" = "center", "justify-content" = "center", gap = ".45rem", "min-height" = m.tap, padding = "0 .85rem", "box-sizing" = "border-box", font = "inherit", "font-size" = ".95rem", "font-weight" = "500", color = c.fg, background = "transparent", border = "1px dashed " + c.line, "border-radius" = m.radius_chip, cursor = "pointer" }
+            ".ui-add:hover" = { "border-color" = c.muted, background = c.hover }
             ".ui-add .ui-icon" = { width = "1.1rem", height = "1.1rem" }
             ".ui-search" = { display = "flex", "align-items" = "center", gap = ".5rem", "min-height" = m.tap, padding = "0 .25rem 0 .75rem", "box-sizing" = "border-box", color = c.muted, background = c.bg, border = "1px solid " + c.line, "border-radius" = m.radius_chip }
             ".ui-search:focus-within" = { "border-color" = c.accent, "box-shadow" = "0 0 0 3px " + c.accent_soft }
@@ -1139,20 +1145,20 @@ UiBaseStyles =>
             ".ui-row-text" = { "overflow-wrap" = "anywhere" }
             ".ui-row-note" = { color = c.muted, "font-size" = m.meta }
             ".ui-row-trail" = { display = "inline-flex", "align-items" = "center", color = c.muted, "font-size" = m.meta, "flex-shrink" = "0" }
-            ".ui-row-add" = { color = c.accent, cursor = "pointer" }
-            ".ui-row-add:hover" = { background = c.accent_soft }
+            ".ui-row-add" = { background = "transparent", "border-style" = "dashed", cursor = "pointer" }
+            ".ui-row-add:hover" = { "border-color" = c.muted, background = c.hover }
             ".ui-pill" = { display = "inline-flex", "align-items" = "center", "min-height" = m.tap, "max-width" = "100%", "box-sizing" = "border-box", color = c.fg, background = c.hover, border = "1px solid " + c.line, "border-radius" = m.radius_chip }
             ".ui-pill-name" = { padding = "0 .85rem", "min-width" = "0", overflow = "hidden", "text-overflow" = "ellipsis", "white-space" = "nowrap" }
             ".ui-pill-path" = { color = c.muted }
             ".ui-pill-remove" = { "align-self" = "stretch", width = "2.5rem", padding = "0", font = "inherit", color = c.muted, background = "transparent", border = "0", "border-left" = "1px solid " + c.line, "border-radius" = "0 " + m.radius_chip + " " + m.radius_chip + " 0", cursor = "pointer" }
             ".ui-pill-remove:hover" = { color = c.fg, background = c.line }
-            ".ui-filter-pill" = { display = "inline-flex", "align-self" = "flex-start", "align-items" = "stretch", "min-height" = "2.5rem", "max-width" = "100%", "box-sizing" = "border-box", margin = "0 0 .5rem", border = "1px solid " + c.accent, background = c.accent_soft, "border-radius" = m.radius_chip, overflow = "hidden" }
+            ".ui-filter-pill" = { display = "inline-flex", "align-self" = "flex-start", "align-items" = "stretch", "min-height" = "2.5rem", "max-width" = "100%", "box-sizing" = "border-box", margin = "0 0 .5rem", border = "1px solid " + c.muted, background = c.line, "border-radius" = m.radius_chip, overflow = "hidden" }
             ".ui-filter-pill-name" = { display = "inline-flex", "align-items" = "baseline", gap = ".5rem", "min-width" = "0", padding = ".55rem .8rem", border = "0", background = "transparent", color = c.fg, font = "inherit", cursor = "pointer" }
             ".ui-filter-pill-name strong" = { overflow = "hidden", "text-overflow" = "ellipsis", "white-space" = "nowrap" }
             ".ui-filter-pill-count" = { color = c.muted, "font-size" = m.meta }
-            ".ui-filter-pill-x" = { padding = "0 .8rem", border = "0", "border-left" = "1px solid " + c.line, background = "transparent", color = c.muted, font = "inherit", "font-size" = "1.05rem", cursor = "pointer" }
+            ".ui-filter-pill-x" = { padding = "0 .8rem", border = "0", "border-left" = "1px solid " + c.muted, background = "transparent", color = c.muted, font = "inherit", "font-size" = "1.05rem", cursor = "pointer" }
             ".ui-filter-pill-x:hover" = { color = c.fg, background = c.hover }
-            ".ui-icon-button.on" = { color = c.accent, "border-color" = c.accent, background = c.accent_soft }
+            ".ui-icon-button.on" = { color = c.fg, "border-color" = c.muted, background = c.line }
             ".ui-avatar" = { display = "grid", "place-items" = "center", width = "1.9rem", height = "1.9rem", "flex-shrink" = "0", "border-radius" = "50%", overflow = "hidden", color = "#ffffff", background = c.accent, "font-size" = ".95rem", "font-weight" = "650", "line-height" = "1" }
             ".ui-avatar.large" = { width = "2.5rem", height = "2.5rem", "font-size" = "1.1rem" }
             ".ui-avatar img" = { width = "100%", height = "100%", "object-fit" = "cover", display = "block" }
