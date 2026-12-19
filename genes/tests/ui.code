@@ -183,14 +183,17 @@ assert page.value = { tag = "main", attrs = { class = "ui-page" }, children = ["
 | ── The stylesheet, both themes ────────────────────────
 
 emit UiBaseStyles to this get dark
-assert dark.value[".ui-button.primary"].background = "#2f81f7"
-assert dark.value[".ui-tab.picked"].background = "#2f81f7"
+| No big button is filled with the accent (the owner, 2026-12-19).
+assert dark.value[".ui-button.primary"].background = "#161b22"
+loop name over [".ui-tab.picked", ".ui-chip.picked"]
+    assert dark.value[name].background = "#30363d"
 assert dark.value[".ui-card"]["border-radius"] = ".75rem"
 assert dark.value[".ui-button"]["min-height"] = "46px"
 assert dark.value[".ui-input, .ui-field select, .ui-field textarea"]["font-size"] = "16px"
 emit UseTheme { name = "light" } to this
 emit UiBaseStyles to this get light
-assert light.value[".ui-button.primary"].background = "#0969da"
+assert light.value[".ui-button.primary"].background = "#f6f8fa"
+assert light.value[".ui-tab.picked"].background = "#d0d7de"
 assert light.value[".ui-card"].background = "#f6f8fa"
 | Every class a component draws has its rule.
 loop name over [".ui-button", ".ui-icon-button", ".ui-tabs", ".ui-tab", ".ui-tabbar", ".ui-tabbar-tab", ".ui-tabbar-dot", ".ui-chips", ".ui-chip", ".ui-field", ".ui-field-label", ".ui-card", ".ui-section-head", ".ui-status-line", ".ui-dot", ".ui-empty", ".ui-overlay", ".ui-scrim", ".ui-dialog", ".ui-dialog-head", ".ui-dialog-foot", ".ui-divider", ".ui-bar", ".ui-bar-fill", ".ui-spark", ".ui-spark-chart", ".ui-page", ".ui-icon"]
