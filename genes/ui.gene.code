@@ -50,15 +50,13 @@
 |   `UiMenu` with `place = "above-end"`), the foot's only control, at its
 |   right (the owner, 2026-11-27); a delete is the menu's one red line
 |   and asks first (`UiConfirmPopup`). Adding to an item is a `UiAddButton`.
-| - **Cards lead down, the last page is where things are set** (the owner,
-|   2026-12-19, for every app and not only Settings). A level that leads
-|   somewhere shows `UiItemCard`s, each with what it holds now in its
-|   second line ("Dark · icons"), and a tap goes one page down, as many
-|   levels as the thing has. The last page has no more levels: its
-|   settings are all open on it, each a `UiChoices` card whose round
-|   choices are set with one tap, or a field in place, and save
-|   themselves — To Do's list and its task page. A choice is never behind
-|   a tap of its own there, and a popup is not a level.
+| - **A card is a door to a page** (the owner, 2026-12-19, for every app
+|   and not only Settings). A `UiItemCard` with a "›" opens a page, and its
+|   second line says what is behind it now ("Icons · bar shown"). A page
+|   that would hold one choice alone gets no door: that choice stands open
+|   where the door would be, as a `UiChoices` card set with one tap that
+|   saves itself. The rule is the same at every depth — a page may hold
+|   doors and open choices side by side. A choice never waits in a popup.
 | - **Not a copy of iOS** (the owner, 2026-12-19): no joined bar of
 |   segments, no one box of rows with lines between, no question with a
 |   separate Cancel card. Cards apart, round icons with their word.
