@@ -25,6 +25,9 @@ emit UiIcon { name = "bin" } to this get bin
 assert bin.value.tag = "svg"
 assert bin.value.attrs.class = "ui-icon"
 assert bin.value.children[0].attrs.stroke = "currentColor"
+loop name over ["tag", "games", "money", "sliders"]
+    emit UiIcon { name = name } to this get tag_icon
+    assert tag_icon.value.tag = "svg"
 emit UiIcon { name = "no-such-icon" } to this get none
 assert none.value.tag = "span"
 assert none.value.children = []

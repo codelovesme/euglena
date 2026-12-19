@@ -29,6 +29,14 @@
 |   places or settings (the "⋯"), or more than five places (the rest go in
 |   the "⋯"). Its places are pages without ‹ back; it stays under the pages
 |   opened from them, and the pages of a setting or a form hide it.
+| - **A list's most used filters** (the owner, 2026-12-19, the home
+|   screen) are the same `UiTabBar`: All first, then up to four tags, never
+|   scrolled — five fit an iPhone 11 (414 px), and under 360 px the page
+|   hides the fifth. A tab keeps its tag and everything under it. An app
+|   has the one bar: its places or its filters, not both. **The person
+|   chooses the tags**: on the Tags page a tap filters, and a tag held
+|   (`UiHold`) opens a `UiActionSheet` with "Put on the bar" or "Take off
+|   the bar"; a full bar says so there. Until they choose, the app's own.
 | - **A row** is a `UiItemCard`: a tap opens it, and nothing else — no
 |   buttons on a row, no swipe gestures (the owner, 2026-11-27).
 | - **An item** opens as a page of its own under the shell's header
@@ -115,6 +123,10 @@ UiIcon { name ∈ Any } =>
         list = "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"
         swap = "M4 8h14m0 0-4-4m4 4-4 4M20 16H6m0 0 4-4m-4 4 4 4"
         star = "m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"
+        tag = "M4 4h7l9 9-7 7-9-9V4ZM8 8h.01"
+        games = "M7.5 7.5h9a4.5 4.5 0 0 1 4.4 5.4l-.6 3a2.2 2.2 0 0 1-3.8 1L14.5 15h-5l-2 1.9a2.2 2.2 0 0 1-3.8-1l-.6-3a4.5 4.5 0 0 1 4.4-5.4ZM8.5 10v2.6M7.2 11.3h2.6M15.5 11.3h.01"
+        money = "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM14.6 9.6A2.8 2.8 0 0 0 12 8.2c-1.5 0-2.6.7-2.6 1.9s1.1 1.6 2.6 1.9 2.6.7 2.6 1.9-1.1 1.9-2.6 1.9a2.8 2.8 0 0 1-2.6-1.4M12 6.6v1.6m0 7.6v1.6"
+        sliders = "M4 7h7m4 0h5M4 17h3m4 0h9M13 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"
         help = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-11.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"
         out = "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"
     }
