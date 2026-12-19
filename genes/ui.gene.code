@@ -768,7 +768,7 @@ UiPageHead { title ∈ Any, note ∈ Any, action ∈ Any } =>
 | ── Screens (2026-11-27) ───────────────────────────────
 
 | A list's page: To Do's reading width (40 rem), the gutter, the room a
-| phone's home bar needs, and room at the end for the "+".
+| phone's home bar needs, and room at the end for the "+" if there is one.
 UiPageNarrow { children ∈ Array } =>
     return Node { value = { tag = "main", attrs = { class = "ui-page narrow" }, children = children } }
 
@@ -1160,7 +1160,10 @@ UiBaseStyles =>
             ".ui-page-head-row" = { display = "flex", "align-items" = "center", "justify-content" = "space-between", gap = m.space_s }
             ".ui-page-title" = { margin = "0", "font-size" = "1.4rem", "line-height" = "1.25", "overflow-wrap" = "anywhere" }
             ".ui-page-note" = { margin = "0", color = c.muted, "font-size" = ".9rem" }
-            ".ui-page.narrow" = { width = "min(100%, 40rem)", padding = ".75rem 1rem calc(6.5rem + env(safe-area-inset-bottom, 0px))" }
+            | Room for the "+" only where there is one (the owner, 2026-12-19:
+            | a page that fits does not scroll).
+            ".ui-page.narrow" = { width = "min(100%, 40rem)", padding = ".75rem 1rem calc(1.5rem + env(safe-area-inset-bottom, 0px))" }
+            "body:has(.ui-fab) .ui-page.narrow" = { "padding-bottom" = "calc(6.5rem + env(safe-area-inset-bottom, 0px))" }
             ".ui-toolbar" = { display = "flex", gap = ".5rem", "align-items" = "center", margin = "0 0 .5rem" }
             ".ui-toolbar .ui-search" = { flex = "1 1 auto", "min-width" = "0" }
             ".ui-search .ui-icon" = { flex = "0 0 auto" }
