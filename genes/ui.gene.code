@@ -50,11 +50,27 @@
 |   `UiMenu` with `place = "above-end"`), the foot's only control, at its
 |   right (the owner, 2026-11-27); a delete is the menu's one red line
 |   and asks first (`UiConfirmPopup`). Adding to an item is a `UiAddButton`.
+| - **Cards lead down, the last page is where things are set** (the owner,
+|   2026-12-19, for every app and not only Settings). A level that leads
+|   somewhere shows `UiItemCard`s, each with what it holds now in its
+|   second line ("Dark · icons"), and a tap goes one page down, as many
+|   levels as the thing has. The last page has no more levels: its
+|   settings are all open on it, each a `UiChoices` card whose round
+|   choices are set with one tap, or a field in place, and save
+|   themselves — To Do's list and its task page. A choice is never behind
+|   a tap of its own there, and a popup is not a level.
+| - **Not a copy of iOS** (the owner, 2026-12-19): no joined bar of
+|   segments, no one box of rows with lines between, no question with a
+|   separate Cancel card. Cards apart, round icons with their word.
+| - **Every popup comes up from below** (`UiSheet`, `UiConfirmPopup`,
+|   `UiActionSheet`, `UiQuickSheet`, `UiDialog`), its title centred under
+|   the grab line, without Cancel or ✕: a tap outside or a swipe down is
+|   the "no".
 | - **No big button is filled with the accent**, anywhere (the owner,
 |   2026-12-14, 2026-12-18 and 2026-12-19). What ends a form is a framed,
-|   uncoloured pill (`primary`); the pick of a tab, a chip or a
-|   `UiSegmented` is raised in grey. Only the red second press of a delete
-|   is filled.
+|   uncoloured pill (`primary`, or `UiWideAction` under a text box); a
+|   pick is raised in grey, the "+" is plain, and a delete's button is no
+|   other colour: its question says what it does.
 | - **Picking** from many (tags, folders, files) is a `UiSheet`; a dialog
 |   only asks. What can be done to one thing that has no page of its own
 |   (a file in the trash) is a `UiActionSheet` its row's tap opens.
@@ -130,6 +146,13 @@ UiIcon { name ∈ Any } =>
         games = "M7.5 7.5h9a4.5 4.5 0 0 1 4.4 5.4l-.6 3a2.2 2.2 0 0 1-3.8 1L14.5 15h-5l-2 1.9a2.2 2.2 0 0 1-3.8-1l-.6-3a4.5 4.5 0 0 1 4.4-5.4ZM8.5 10v2.6M7.2 11.3h2.6M15.5 11.3h.01"
         money = "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM14.6 9.6A2.8 2.8 0 0 0 12 8.2c-1.5 0-2.6.7-2.6 1.9s1.1 1.6 2.6 1.9 2.6.7 2.6 1.9-1.1 1.9-2.6 1.9a2.8 2.8 0 0 1-2.6-1.4M12 6.6v1.6m0 7.6v1.6"
         sliders = "M4 7h7m4 0h5M4 17h3m4 0h9M13 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"
+        device = "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Zm3 15h2"
+        bar = "M4 4h16v16H4V4Zm0 11h16M8.500 17.500h.01M12 17.500h.01M15.500 17.500h.01"
+        square = "M4 4h16v16H4V4Z"
+        auto = "M20 11a8 8 0 0 0-14.500-4M4 13a8 8 0 0 0 14.500 4M5 3v4h4m10 14v-4h-4"
+        shield = "M12 3.500 19 6v5.500c0 4.300-3 7.500-7 9-4-1.500-7-4.700-7-9V6l7-2.500Z"
+        info = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm0-10v5m0-8.500h.01"
+        home = "M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z"
         help = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-11.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"
         out = "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"
     }
@@ -147,7 +170,7 @@ UiIcon { name ∈ Any } =>
 | ── Buttons ────────────────────────────────────────────
 
 | `kind`: "" (plain), "primary" (what a view is for: a framed pill, no colour),
-| "danger" (filled red: the second press of a delete), "quiet" (no
+| "danger" (the press that deletes: the same pill, no red), "quiet" (no
 | border, muted: Cancel, Close), "link" (accent text).
 UiButton { label ∈ Any, click ∈ Any, kind ∈ Any } =>
     class = "ui-button"
@@ -174,7 +197,7 @@ UiDeleteButton { label ∈ Any, click ∈ Any } =>
 
 | ── Choosing ───────────────────────────────────────────
 
-| Segmented tabs: one row, equal widths, the chosen one raised in grey.
+| Tabs: one row, equal widths, a line under the chosen one.
 | `items`: [{ label, click, picked }].
 UiTabs { items ∈ Array } =>
     tabs = []
@@ -291,48 +314,97 @@ UiEmptyState { title ∈ Any, text ∈ Any, action ∈ Any } =>
     if action ≠ null, parts += [action]
     return Node { value = { tag = "div", attrs = { class = "ui-empty" }, children = parts } }
 
-| ── Dialogs ────────────────────────────────────────────
+| ── Choices (2026-12-19) ───────────────────────────────
 
-| To Do's edit-task popup, the owner's reference (2026-10-02): a title and
-| a quiet ✕ top right, a hairline, the body, a hairline, the foot. The ✕
-| and the scrim both send `close`. `foot` is a list of elements (a
-| `UiDeleteButton` on the left, a quiet Close on the right, …).
+| A row of round choices, an icon with its word under it, the picked one
+| raised in grey with a small ✓: `items` [{ label, icon, click, picked }],
+| `icon` a `UiIcon` name or an element. On a page inside `UiChoices`; in a
+| sheet as it is. Two to five; more is a list to pick from.
+UiChoiceRow { items ∈ Array, label ∈ Any } =>
+    emit UiIcon { name = "check" } to this get tick
+    choices = []
+    loop item over items
+        shown = item.icon
+        if shown ∈ String
+            emit UiIcon { name = shown } to this get drawn
+            shown = drawn.value
+        round = [shown]
+        class = "ui-choice"
+        pressed = "false"
+        if item.picked = true
+            class = "ui-choice picked"
+            pressed = "true"
+            round += [{ tag = "span", attrs = { class = "ui-choice-tick" }, children = [tick.value] }]
+        on = {}
+        if item.click ≠ null, on = { click = item.click }
+        choices += [{ tag = "button", attrs = { class = class, type = "button", "aria-pressed" = pressed }, on = on, children = [{ tag = "span", attrs = { class = "ui-choice-round", "aria-hidden" = "true" }, children = round }, { tag = "span", attrs = { class = "ui-choice-word" }, children = [item.label] }] }]
+    attrs = { class = "ui-choice-row", role = "group" }
+    if label ∈ String and label ≠ "", attrs = attrs + { "aria-label" = label }
+    return Node { value = { tag = "div", attrs = attrs, children = choices } }
+
+| One setting on the last page: a card with its name, a quiet word at the
+| right (`note`: "on all your devices"), its choices open in it, and what
+| needs saying under them (`hint`). A tap sets it and it saves itself.
+UiChoices { title ∈ Any, note ∈ Any, items ∈ Array, hint ∈ Any } =>
+    emit UiChoiceRow { items = items, label = title } to this get row
+    head = [{ tag = "span", attrs = { class = "ui-choices-title" }, children = [title] }]
+    if note ∈ String and note ≠ "", head += [{ tag = "span", attrs = { class = "ui-choices-note" }, children = [note] }]
+    parts = [{ tag = "div", attrs = { class = "ui-choices-head" }, children = head }, row.value]
+    if hint ∈ String and hint ≠ "", parts += [{ tag = "p", attrs = { class = "ui-choices-hint" }, children = [hint] }]
+    return Node { value = { tag = "section", attrs = { class = "ui-choices" }, children = parts } }
+
+| A text box's action, under it: one full-width framed pill, an icon and
+| its word ("✓ Send it"; Gems, 2026-12-18).
+UiWideAction { icon ∈ Any, label ∈ Any, click ∈ Any } =>
+    parts = []
+    if icon ∈ String and icon ≠ ""
+        emit UiIcon { name = icon } to this get drawn
+        parts += [drawn.value]
+    parts += [{ tag = "span", children = [label] }]
+    on = {}
+    if click ≠ null, on = { click = click }
+    return Node { value = { tag = "button", attrs = { class = "ui-wide", type = "button" }, on = on, children = parts } }
+
+| ── Popups, all from below ─────────────────────────────
+
+| A short form: its title, the body, and the foot (`foot`: a list of
+| elements). A tap outside and a swipe down both send `close`.
 UiDialog { title ∈ Any, body ∈ Array, foot ∈ Array, close ∈ Any } =>
-    emit UiIconButton { icon = "close", label = "Close", click = close, kind = "quiet" } to this get x
     scrim_on = {}
-    if close ≠ null, scrim_on = { click = close }
+    sheet_on = {}
+    if close ≠ null
+        scrim_on = { click = close }
+        sheet_on = { edgeclose = close }
     panel = [
-        { tag = "div", attrs = { class = "ui-dialog-head" }, children = [{ tag = "h2", attrs = { class = "ui-dialog-title" }, children = [title] }, x.value] }
-        { tag = "div", attrs = { class = "ui-divider" }, children = [] }
+        { tag = "div", attrs = { class = "ui-sheet-grab", "aria-hidden" = "true" }, children = [] }
+        { tag = "h2", attrs = { class = "ui-dialog-title" }, children = [title] }
         { tag = "div", attrs = { class = "ui-dialog-body" }, children = body }
     ]
     if foot ≠ []
-        panel += [{ tag = "div", attrs = { class = "ui-divider" }, children = [] }, { tag = "div", attrs = { class = "ui-dialog-foot" }, children = foot }]
+        panel += [{ tag = "div", attrs = { class = "ui-dialog-foot" }, children = foot }]
     return Node {
         value = {
             tag = "div"
-            attrs = { class = "ui-overlay" }
+            attrs = { class = "ui-overlay ui-sheet-overlay" }
             children = [
                 { tag = "div", attrs = { class = "ui-scrim" }, on = scrim_on, children = [] }
-                { tag = "section", attrs = { class = "ui-dialog", role = "dialog", "aria-modal" = "true", "aria-label" = title }, children = panel }
+                { tag = "section", attrs = { class = "ui-dialog", role = "dialog", "aria-modal" = "true", "aria-label" = title, tabindex = "-1" }, on = sheet_on, children = panel }
             ]
         }
     }
 
-| Asking before something that cannot be undone, as iOS asks (the owner,
-| 2026-11-27, over a centred dialog): a sheet at the bottom holding the
-| question (`title`, naming the thing), what it is about (`subject`),
-| what will happen (`note`), and — when the thing is used elsewhere — a
-| framed card for each use (`refs`: [{ label, note }], no links: an item's
-| page is where they lead); under it the answer as one red line (`yes`),
-| and Cancel on its own below. Cancel and a tap outside send `no`. Over
-| the question a warning sign in a soft red circle (the owner: "a warning
-| icon would not hurt"); `icon` names another of `UiIcon`'s (the bin).
+| Asking before something that cannot be undone: the question (`title`,
+| naming the thing), what it is about (`subject`), what will happen
+| (`note`), and — when the thing is used elsewhere — a framed card for each
+| use (`refs`: [{ label, note }], no links: an item's page is where they
+| lead); under it the one answer, a round icon with its word (`yes`), in no
+| colour. `icon` names the icon (the bin; "check" when not said). A tap
+| outside and a swipe down send `no`; there is no Cancel.
 UiConfirmPopup { title ∈ Any, subject ∈ Any, note ∈ Any, yes ∈ Any, yes_click ∈ Any, no ∈ Any, refs ∈ Any, icon ∈ Any } =>
-    sign = "warn"
+    sign = "check"
     if icon ∈ String and icon ≠ "", sign = icon
     emit UiIcon { name = sign } to this get drawn_sign
-    head = [{ tag = "span", attrs = { class = "ui-ask-sign", "aria-hidden" = "true" }, children = [drawn_sign.value] }, { tag = "h2", attrs = { class = "ui-ask-title" }, children = [title] }]
+    head = [{ tag = "h2", attrs = { class = "ui-ask-title" }, children = [title] }]
     if subject ∈ String and subject ≠ "", head += [{ tag = "p", attrs = { class = "ui-ask-subject" }, children = [subject] }]
     if note ∈ String and note ≠ "", head += [{ tag = "p", attrs = { class = "ui-ask-note" }, children = [note] }]
     if refs ∈ Array and refs ≠ []
@@ -345,7 +417,10 @@ UiConfirmPopup { title ∈ Any, subject ∈ Any, note ∈ Any, yes ∈ Any, yes_
     yes_on = {}
     if yes_click ≠ null, yes_on = { click = yes_click }
     no_on = {}
-    if no ≠ null, no_on = { click = no }
+    pull = {}
+    if no ≠ null
+        no_on = { click = no }
+        pull = { edgeclose = no }
     return Node {
         value = {
             tag = "div"
@@ -355,20 +430,20 @@ UiConfirmPopup { title ∈ Any, subject ∈ Any, note ∈ Any, yes ∈ Any, yes_
                 {
                     tag = "section"
                     attrs = { class = "ui-confirm", role = "alertdialog", "aria-modal" = "true", "aria-label" = title }
+                    on = pull
                     children = [
-                        { tag = "div", attrs = { class = "ui-ask-card" }, children = [{ tag = "div", attrs = { class = "ui-ask-head" }, children = head }, { tag = "button", attrs = { class = "ui-button danger ui-ask-yes", type = "button" }, on = yes_on, children = [yes] }] }
-                        { tag = "button", attrs = { class = "ui-button quiet ui-ask-no", type = "button" }, on = no_on, children = ["Cancel"] }
+                        { tag = "div", attrs = { class = "ui-sheet-grab", "aria-hidden" = "true" }, children = [] }
+                        { tag = "div", attrs = { class = "ui-ask-card" }, children = [{ tag = "div", attrs = { class = "ui-ask-head" }, children = head }, { tag = "button", attrs = { class = "ui-choice ui-ask-yes", type = "button" }, on = yes_on, children = [{ tag = "span", attrs = { class = "ui-choice-round", "aria-hidden" = "true" }, children = [drawn_sign.value] }, { tag = "span", attrs = { class = "ui-choice-word" }, children = [yes] }] }] }
                     ]
                 }
             ]
         }
     }
 
-| What can be done to one thing, as iOS offers it (Drive's trash, 365):
-| the same sheet as `UiConfirmPopup` — the thing's name, a line about it,
-| then one line per choice (`actions`: [{ label, click, danger }]; a
-| danger line is red and should itself ask first), and Cancel below. The
-| row a tap opened it from carries no buttons of its own.
+| What can be done to one thing (Drive's trash, 365): the thing's name, a
+| line about it, then a card per choice (`actions`: [{ label, click,
+| danger }]; one that loses something should itself ask first). The row a
+| tap opened it from carries no buttons of its own.
 UiActionSheet { title ∈ Any, note ∈ Any, actions ∈ Array, no ∈ Any } =>
     head = [{ tag = "h2", attrs = { class = "ui-ask-title" }, children = [title] }]
     if note ∈ String and note ≠ "", head += [{ tag = "p", attrs = { class = "ui-ask-note" }, children = [note] }]
@@ -380,7 +455,10 @@ UiActionSheet { title ∈ Any, note ∈ Any, actions ∈ Array, no ∈ Any } =>
         if one.click ≠ null, on = { click = one.click }
         lines += [{ tag = "button", attrs = { class = class, type = "button" }, on = on, children = [one.label] }]
     no_on = {}
-    if no ≠ null, no_on = { click = no }
+    pull = {}
+    if no ≠ null
+        no_on = { click = no }
+        pull = { edgeclose = no }
     return Node {
         value = {
             tag = "div"
@@ -390,9 +468,10 @@ UiActionSheet { title ∈ Any, note ∈ Any, actions ∈ Array, no ∈ Any } =>
                 {
                     tag = "section"
                     attrs = { class = "ui-confirm ui-actions", role = "dialog", "aria-modal" = "true", "aria-label" = title }
+                    on = pull
                     children = [
+                        { tag = "div", attrs = { class = "ui-sheet-grab", "aria-hidden" = "true" }, children = [] }
                         { tag = "div", attrs = { class = "ui-ask-card" }, children = lines }
-                        { tag = "button", attrs = { class = "ui-button quiet ui-ask-no", type = "button" }, on = no_on, children = ["Cancel"] }
                     ]
                 }
             ]
@@ -403,9 +482,9 @@ UiActionSheet { title ∈ Any, note ∈ Any, actions ∈ Array, no ∈ Any } =>
 | thing's name and a line about it (`note`: its state and its day), then
 | a row of tiles per `picks` ([{ label, items }]; an item is { label,
 | click, picked, icon, sub } — `icon` an element drawn above the word,
-| `sub` a small line under it, `picked` the one that is true now, lit in
-| the accent), then its lines (`actions`: [{ label, click, icon }], Open
-| among them, a row with its icon and ›), and Cancel below. A pick does
+| `sub` a small line under it, `picked` the one that is true now, raised
+| in grey), then its lines (`actions`: [{ label, click, icon }], Open
+| among them, a card with its icon and ›). A pick does
 | its thing and the app closes the sheet; nothing here is asked twice,
 | so nothing that loses work belongs in it.
 UiQuickSheet { title ∈ Any, note ∈ Any, actions ∈ Array, picks ∈ Array, no ∈ Any } =>
@@ -440,7 +519,10 @@ UiQuickSheet { title ∈ Any, note ∈ Any, actions ∈ Array, picks ∈ Array, 
         if one.click ≠ null, on = { click = one.click }
         lines += [{ tag = "button", attrs = { class = "ui-quick-line", type = "button" }, on = on, children = parts }]
     no_on = {}
-    if no ≠ null, no_on = { click = no }
+    pull = {}
+    if no ≠ null
+        no_on = { click = no }
+        pull = { edgeclose = no }
     return Node {
         value = {
             tag = "div"
@@ -450,9 +532,10 @@ UiQuickSheet { title ∈ Any, note ∈ Any, actions ∈ Array, picks ∈ Array, 
                 {
                     tag = "section"
                     attrs = { class = "ui-confirm ui-actions ui-quick", role = "dialog", "aria-modal" = "true", "aria-label" = title }
+                    on = pull
                     children = [
+                        { tag = "div", attrs = { class = "ui-sheet-grab", "aria-hidden" = "true" }, children = [] }
                         { tag = "div", attrs = { class = "ui-ask-card" }, children = lines }
-                        { tag = "button", attrs = { class = "ui-button quiet ui-ask-no", type = "button" }, on = no_on, children = ["Cancel"] }
                     ]
                 }
             ]
@@ -475,9 +558,10 @@ UiHold { node ∈ Any, hold ∈ Any } =>
 
 | ── From To Do (tickets 350, 353–355, 2026-11-24/27) ───────────────
 
-| A segmented control: one framed row, a segment per choice, the pick a
-| quiet raised tile (the owner, 2026-11-25: filled blue picks were too
-| loud). `items`: [{ label, click, picked, dot }] — `dot`, when a colour,
+| A pick by words, where an icon would say nothing (To Do's priority): a
+| tile per choice, apart from each other, the pick raised in grey (the
+| owner, 2026-11-25 and 2026-12-19: no blue, no joined bar). Where each
+| choice has an icon it is `UiChoiceRow`. `items`: [{ label, click, picked, dot }] — `dot`, when a colour,
 | is a small round mark before the label (a priority's colour).
 UiSegmented { items ∈ Array, label ∈ Any } =>
     options = []
@@ -578,7 +662,10 @@ UiSearchField { value ∈ Any, placeholder ∈ Any, label ∈ Any, change ∈ An
 | opened does not make it jump), and a foot. The scrim sends `close`.
 UiSheet { title ∈ Any, body ∈ Array, foot ∈ Array, close ∈ Any } =>
     scrim_on = {}
-    if close ≠ null, scrim_on = { click = close }
+    sheet_on = {}
+    if close ≠ null
+        scrim_on = { click = close }
+        sheet_on = { edgeclose = close }
     panel = [
         { tag = "div", attrs = { class = "ui-sheet-grab", "aria-hidden" = "true" }, children = [] }
         { tag = "h2", attrs = { class = "ui-sheet-title" }, children = [title] }
@@ -591,13 +678,13 @@ UiSheet { title ∈ Any, body ∈ Array, foot ∈ Array, close ∈ Any } =>
             attrs = { class = "ui-overlay ui-sheet-overlay" }
             children = [
                 { tag = "div", attrs = { class = "ui-scrim" }, on = scrim_on, children = [] }
-                { tag = "section", attrs = { class = "ui-sheet", role = "dialog", "aria-modal" = "true", "aria-label" = title, tabindex = "-1" }, children = panel }
+                { tag = "section", attrs = { class = "ui-sheet", role = "dialog", "aria-modal" = "true", "aria-label" = title, tabindex = "-1" }, on = sheet_on, children = panel }
             ]
         }
     }
 
-| Rows in one frame, a hairline between them (To Do's subtasks, Drive's
-| files). `rows` are `UiListRow`s, or any element.
+| Short rows, each a card of its own (To Do's subtasks, Drive's files).
+| `rows` are `UiListRow`s, or any element.
 UiList { rows ∈ Array } =>
     return Node { value = { tag = "div", attrs = { class = "ui-list" }, children = rows } }
 
@@ -871,7 +958,8 @@ UiBaseStyles =>
             ".ui-button:focus-visible, .ui-icon-button:focus-visible, .ui-tab:focus-visible, .ui-chip:focus-visible, .ui-card.pressable:focus-visible" = { outline = focus, "outline-offset" = "2px" }
             ".ui-button.primary" = { color = c.fg, background = c.panel, "border-color" = c.line, "border-radius" = m.radius_pill, "font-weight" = "600" }
             ".ui-button.primary:hover" = { background = c.hover }
-            ".ui-button.danger" = { color = "#ffffff", background = c.danger, "border-color" = c.danger, "font-weight" = "600" }
+            ".ui-button.danger" = { color = c.fg, background = c.panel, "border-color" = c.line, "border-radius" = m.radius_pill, "font-weight" = "600" }
+            ".ui-button.danger:hover" = { background = c.hover }
             ".ui-button.quiet" = { color = c.muted, background = "transparent", "border-color" = "transparent" }
             ".ui-button.quiet:hover" = { color = c.fg, background = c.hover }
             ".ui-button.link" = { color = c.accent, background = "transparent", "border-color" = "transparent", padding = "0 .3rem" }
@@ -884,10 +972,10 @@ UiBaseStyles =>
             ".ui-menu-button[aria-expanded=true]" = { color = c.fg, background = c.hover }
             ".ui-menu-button .ui-icon path" = { "stroke-width" = "3.6" }
 
-            ".ui-tabs" = { display = "grid", "grid-auto-flow" = "column", "grid-auto-columns" = "minmax(0,1fr)", gap = ".2rem", padding = ".2rem", margin = "0 0 " + m.space_l, background = c.panel, border = "1px solid " + c.line, "border-radius" = m.radius_inner }
-            ".ui-tab" = { "min-width" = "0", "min-height" = "2.5rem", padding = "0 .2rem", font = "inherit", "font-size" = ".9rem", color = c.muted, background = "transparent", border = "0", "border-radius" = ".45rem", cursor = "pointer", overflow = "hidden", "text-overflow" = "ellipsis", "white-space" = "nowrap", "touch-action" = "manipulation" }
+            ".ui-tabs" = { display = "grid", "grid-auto-flow" = "column", "grid-auto-columns" = "minmax(0,1fr)", margin = "0 0 " + m.space_l, "border-bottom" = "1px solid " + c.line }
+            ".ui-tab" = { "min-width" = "0", "min-height" = m.tap, padding = "0 .2rem", margin = "0 0 -1px", font = "inherit", "font-size" = ".95rem", color = c.muted, background = "transparent", border = "0", "border-bottom" = "3px solid transparent", "border-radius" = "0", cursor = "pointer", overflow = "hidden", "text-overflow" = "ellipsis", "white-space" = "nowrap", "touch-action" = "manipulation" }
             ".ui-tab:hover" = { color = c.fg }
-            ".ui-tab.picked" = { color = c.fg, background = c.line, "font-weight" = "600", "box-shadow" = "0 1px 3px rgba(0,0,0,.45)" }
+            ".ui-tab.picked" = { color = c.fg, "border-bottom-color" = c.fg, "font-weight" = "600" }
             ".ui-tabbar-room" = { height = "calc(4.25rem + env(safe-area-inset-bottom, 0px))" }
             ".ui-tabbar" = { position = "fixed", left = "0", right = "0", bottom = "0", "z-index" = "14", background = c.panel, "border-top" = "1px solid " + c.line, "padding-bottom" = "env(safe-area-inset-bottom, 0px)" }
             ".ui-tabbar-row" = { display = "grid", "grid-auto-flow" = "column", "grid-auto-columns" = "minmax(0,1fr)", width = "min(100%, 40rem)", margin = "0 auto" }
@@ -935,33 +1023,25 @@ UiBaseStyles =>
 
             ".ui-overlay" = { position = "fixed", inset = "0", "z-index" = "1000", display = "flex", "align-items" = "center", "justify-content" = "center", padding = m.space_m, "box-sizing" = "border-box" }
             ".ui-scrim" = { position = "absolute", inset = "0", background = "rgba(0,0,0,.58)" }
-            ".ui-dialog" = { position = "relative", display = "flex", "flex-direction" = "column", gap = ".7rem", width = "min(34rem, 100%)", "max-height" = "min(85vh, 44rem)", overflow = "auto", "overscroll-behavior" = "contain", padding = m.space_m, "box-sizing" = "border-box", color = c.fg, background = c.panel, border = "1px solid " + c.line, "border-radius" = m.radius_card, "box-shadow" = "0 16px 44px rgba(0,0,0,.5)", "text-align" = "left" }
+            ".ui-dialog" = { position = "relative", display = "flex", "flex-direction" = "column", width = "min(34rem, 100%)", "max-height" = "min(88dvh, 44rem)", "overflow-y" = "auto", "overscroll-behavior" = "contain", "scrollbar-width" = "none", "box-sizing" = "border-box", padding = "0 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px))", color = c.fg, background = c.panel, border = "1px solid " + c.line, "border-bottom" = "0", "border-radius" = "1.5rem 1.5rem 0 0", "box-shadow" = "0 -8px 30px rgba(0,0,0,.3)", gap = ".9rem", "text-align" = "left" }
             "html:has(.ui-confirm-overlay)" = { overflow = "hidden" }
-            ".ui-confirm-overlay" = { "touch-action" = "none", "overscroll-behavior" = "contain", "align-items" = "flex-end", padding = ".5rem .5rem calc(.5rem + env(safe-area-inset-bottom, 0px))" }
-            ".ui-confirm" = { position = "relative", display = "flex", "flex-direction" = "column", gap = ".5rem", width = "min(26rem, 100%)" }
-            ".ui-ask-card" = { display = "flex", "flex-direction" = "column", overflow = "hidden", background = c.bg, border = "1px solid " + c.line, "border-radius" = "14px", "box-shadow" = "0 12px 40px rgba(0,0,0,.3)", "text-align" = "center" }
-            ".ui-ask-head" = { display = "flex", "flex-direction" = "column", gap = ".35rem", padding = "1rem 1.1rem .95rem" }
-            ".ui-ask-sign" = { display = "grid", "place-items" = "center", width = "2.75rem", height = "2.75rem", margin = "0 auto .35rem", color = c.danger, background = c.danger_soft, "border-radius" = "50%" }
-            ".ui-ask-sign .ui-icon" = { width = "1.35rem", height = "1.35rem" }
-            ".ui-ask-title" = { margin = "0", "font-size" = "1rem", "font-weight" = "600", "overflow-wrap" = "anywhere" }
+            ".ui-confirm-overlay" = { "overscroll-behavior" = "contain", "align-items" = "flex-end", padding = "0" }
+            ".ui-confirm" = { position = "relative", display = "flex", "flex-direction" = "column", width = "min(34rem, 100%)", "max-height" = "min(88dvh, 44rem)", "overflow-y" = "auto", "overscroll-behavior" = "contain", "scrollbar-width" = "none", "box-sizing" = "border-box", padding = "0 1.25rem calc(1.5rem + env(safe-area-inset-bottom, 0px))", color = c.fg, background = c.panel, border = "1px solid " + c.line, "border-bottom" = "0", "border-radius" = "1.5rem 1.5rem 0 0", "box-shadow" = "0 -8px 30px rgba(0,0,0,.3)", gap = ".9rem" }
+            ".ui-ask-card" = { display = "flex", "flex-direction" = "column", gap = ".55rem", "text-align" = "center" }
+            ".ui-ask-head" = { display = "flex", "flex-direction" = "column", gap = ".35rem", padding = "0 .25rem .5rem" }
+            ".ui-ask-title" = { margin = "0", "font-size" = "1.1rem", "font-weight" = "600", "overflow-wrap" = "anywhere" }
             ".ui-ask-subject" = { margin = "0", "font-weight" = "600", "overflow-wrap" = "anywhere" }
             ".ui-ask-note" = { margin = "0", color = c.muted, "font-size" = ".875rem", "line-height" = "1.45" }
             ".ui-ask-refs" = { display = "flex", "flex-direction" = "column", gap = ".4rem", margin = ".4rem 0 0", "text-align" = "left" }
-            ".ui-ask-ref" = { display = "flex", "flex-direction" = "column", padding = ".6rem .8rem", background = c.panel, border = "1px solid " + c.line, "border-radius" = m.radius_inner }
+            ".ui-ask-ref" = { display = "flex", "flex-direction" = "column", padding = ".6rem .8rem", background = c.bg, border = "1px solid " + c.line, "border-radius" = ".5rem" }
             ".ui-ask-ref-label" = { "font-size" = ".92rem", "overflow-wrap" = "anywhere" }
             ".ui-ask-ref-note" = { color = c.muted, "font-size" = m.meta }
-            ".ui-confirm .ui-ask-yes" = { width = "100%", "min-height" = "3.4rem", "font-size" = "1.05rem", "font-weight" = "600", color = c.danger, background = "transparent", border = "0", "border-top" = "1px solid " + c.line, "border-radius" = "0" }
-            ".ui-confirm .ui-ask-yes:hover" = { background = c.hover }
+            ".ui-confirm .ui-ask-yes" = { "align-self" = "center" }
             | Scoped under the sheet: an app's own `.danger` or `button` rule
             | (To Do has both) must not reach these lines.
-            ".ui-actions .ui-ask-line" = { width = "100%", "min-height" = "3.4rem", padding = "0 1rem", margin = "0", font = "inherit", "font-size" = "1.05rem", color = c.accent, background = "transparent", border = "0", "border-top" = "1px solid " + c.line, "border-radius" = "0", "box-shadow" = "none", cursor = "pointer" }
+            ".ui-actions .ui-ask-line" = { width = "100%", "min-height" = "3.4rem", margin = "0", font = "inherit", color = c.fg, background = c.bg, border = "1px solid " + c.line, "border-radius" = ".5rem", "text-align" = "left", cursor = "pointer", padding = ".55rem .9rem", "box-shadow" = "none" }
             ".ui-actions .ui-ask-line:hover" = { background = c.hover }
-            ".ui-actions .ui-ask-line.danger" = { color = c.danger, background = "transparent", "font-weight" = "600" }
-            ".ui-actions .ui-ask-line.danger:hover" = { background = c.hover }
-            ".ui-confirm .ui-ask-no" = { width = "100%", "min-height" = "3.4rem", "font-size" = "1.05rem", "font-weight" = "600", color = c.accent, background = c.bg, border = "1px solid " + c.line, "border-radius" = "14px", "box-shadow" = "0 12px 40px rgba(0,0,0,.3)" }
-            ".ui-confirm .ui-ask-no:hover" = { background = c.hover }
-            ".ui-dialog-head" = { display = "flex", "align-items" = "center", "justify-content" = "space-between", gap = ".5rem" }
-            ".ui-dialog-title" = { margin = "0", "font-size" = "1.05rem", "overflow-wrap" = "anywhere" }
+            ".ui-dialog-title" = { margin = "0", "text-align" = "center", "font-size" = "1.1rem", "font-weight" = "600", "overflow-wrap" = "anywhere" }
             ".ui-dialog-body" = { display = "flex", "flex-direction" = "column", gap = ".7rem", "min-width" = "0" }
             ".ui-dialog-foot" = { display = "flex", "flex-wrap" = "wrap", "align-items" = "center", "justify-content" = "flex-end", gap = ".5rem" }
             ".ui-dialog-foot > .delete" = { "margin-right" = "auto" }
@@ -981,28 +1061,45 @@ UiBaseStyles =>
             ".ui-spark-line" = { fill = "none", stroke = c.accent, "stroke-width" = "1.6", "vector-effect" = "non-scaling-stroke", "stroke-linejoin" = "round" }
             ".ui-spark-limit" = { stroke = c.danger, "stroke-width" = "1", "stroke-dasharray" = "4 4", "vector-effect" = "non-scaling-stroke", opacity = ".7" }
             ".ui-spark-axis" = { display = "flex", "justify-content" = "space-between", color = c.muted, "font-size" = ".65rem" }
-            ".ui-seg" = { display = "grid", "grid-auto-flow" = "column", "grid-auto-columns" = "minmax(0,1fr)", gap = ".2rem", padding = ".2rem", "box-sizing" = "border-box", "min-height" = m.tap, background = c.panel, border = "1px solid " + c.line, "border-radius" = m.radius_chip }
-            ".ui-seg-option" = { display = "inline-flex", "align-items" = "center", "justify-content" = "center", gap = ".4rem", "min-width" = "0", "min-height" = "2.5rem", padding = "0 .3rem", font = "inherit", "font-size" = ".9rem", color = c.muted, background = "transparent", border = "0", "border-radius" = m.radius_inner, cursor = "pointer", "white-space" = "nowrap", overflow = "hidden", "text-overflow" = "ellipsis" }
+            ".ui-seg" = { display = "grid", "grid-auto-flow" = "column", "grid-auto-columns" = "minmax(0,1fr)", gap = ".45rem" }
+            ".ui-seg-option" = { display = "inline-flex", "align-items" = "center", "justify-content" = "center", gap = ".4rem", "min-width" = "0", "min-height" = m.tap, padding = "0 .3rem", "box-sizing" = "border-box", font = "inherit", "font-size" = ".9rem", color = c.muted, background = c.panel, border = "1px solid " + c.line, "border-radius" = ".5rem", cursor = "pointer", "white-space" = "nowrap", overflow = "hidden", "text-overflow" = "ellipsis" }
             ".ui-seg-option:hover" = { color = c.fg, background = c.hover }
-            ".ui-seg-option.picked, .ui-seg-option.picked:hover" = { color = c.fg, background = c.line, "font-weight" = "600", "box-shadow" = "0 1px 3px rgba(0,0,0,.45)" }
+            ".ui-seg-option.picked, .ui-seg-option.picked:hover" = { color = c.fg, background = c.line, "border-color" = c.muted, "font-weight" = "600" }
             ".ui-seg-option:focus-visible, .ui-add:focus-visible, .ui-row.pressable:focus-visible, .ui-menu-item:focus-visible" = { outline = focus, "outline-offset" = "2px" }
             ".ui-actions" = { "-webkit-user-select" = "none", "user-select" = "none", "-webkit-touch-callout" = "none" }
-            ".ui-quick .ui-quick-pick" = { display = "flex", "flex-direction" = "column", gap = ".55rem", padding = ".75rem .6rem .9rem", "border-top" = "1px solid " + c.line, "text-align" = "left" }
+            ".ui-quick .ui-quick-pick" = { display = "flex", "flex-direction" = "column", gap = ".55rem", padding = ".15rem 0 .6rem", "text-align" = "left" }
             ".ui-quick .ui-quick-label" = { color = c.muted, "font-size" = m.label, "font-weight" = "600", "letter-spacing" = ".06em", "text-transform" = "uppercase", "margin-left" = ".4rem" }
             ".ui-quick .ui-quick-row" = { display = "grid", "grid-auto-flow" = "column", "grid-auto-columns" = "minmax(0,1fr)", gap = ".3rem" }
-            ".ui-quick .ui-quick-option" = { display = "flex", "flex-direction" = "column", "align-items" = "center", "justify-content" = "center", gap = ".2rem", "min-width" = "0", "min-height" = "3.4rem", padding = ".35rem .1rem", margin = "0", font = "inherit", "font-size" = ".84rem", color = c.fg, background = c.panel, border = "0", "border-radius" = ".65rem", "box-shadow" = "none", cursor = "pointer" }
+            ".ui-quick .ui-quick-option" = { display = "flex", "flex-direction" = "column", "align-items" = "center", "justify-content" = "center", gap = ".2rem", "min-width" = "0", "min-height" = "3.4rem", padding = ".35rem .1rem", margin = "0", font = "inherit", "font-size" = ".84rem", color = c.fg, background = c.bg, border = "1px solid " + c.line, "border-radius" = ".5rem", "box-shadow" = "none", cursor = "pointer" }
             ".ui-quick .ui-quick-option:hover" = { background = c.hover }
-            ".ui-quick .ui-quick-option.picked, .ui-quick .ui-quick-option.picked:hover" = { color = c.accent, background = c.accent_soft, "box-shadow" = "inset 0 0 0 1px " + c.accent }
+            ".ui-quick .ui-quick-option.picked, .ui-quick .ui-quick-option.picked:hover" = { color = c.fg, background = c.line, "border-color" = c.muted, "font-weight" = "600" }
             ".ui-quick .ui-quick-option svg" = { display = "block", width = "1.1rem", height = "1.1rem", "flex-shrink" = "0" }
             ".ui-quick .ui-quick-word" = { "max-width" = "100%", overflow = "hidden", "text-overflow" = "ellipsis", "white-space" = "nowrap" }
             ".ui-quick .ui-quick-sub" = { color = c.muted, "font-size" = ".74rem" }
-            ".ui-quick .ui-quick-line" = { display = "flex", "align-items" = "center", gap = ".75rem", width = "100%", "min-height" = "3.3rem", padding = "0 1.1rem", margin = "0", font = "inherit", "font-size" = "1.05rem", color = c.accent, background = "transparent", border = "0", "border-top" = "1px solid " + c.line, "border-radius" = "0", "text-align" = "left", cursor = "pointer" }
+            ".ui-quick .ui-quick-line" = { width = "100%", "min-height" = "3.4rem", margin = "0", font = "inherit", color = c.fg, background = c.bg, border = "1px solid " + c.line, "border-radius" = ".5rem", "text-align" = "left", cursor = "pointer", display = "flex", "align-items" = "center", gap = ".75rem", padding = "0 .9rem" }
             ".ui-quick .ui-quick-line:hover" = { background = c.hover }
             ".ui-quick .ui-quick-line svg" = { display = "block", width = "1.2rem", height = "1.2rem", "flex-shrink" = "0" }
             ".ui-quick .ui-quick-chev" = { "margin-left" = "auto", color = c.muted, "font-size" = "1.2rem" }
             ".ui-holdable" = { "-webkit-user-select" = "none", "user-select" = "none", "-webkit-touch-callout" = "none", "-webkit-tap-highlight-color" = "transparent" }
             ".ui-holdable:active" = { background = c.line }
             ".ui-seg-dot" = { display = "inline-block", width = ".5rem", height = ".5rem", "border-radius" = m.radius_pill, "flex-shrink" = "0" }
+            ".ui-choices" = { display = "flex", "flex-direction" = "column", gap = ".6rem", margin = "0 0 .55rem", padding = ".7rem .8rem .8rem", background = c.panel, border = "1px solid " + c.line, "border-radius" = ".5rem" }
+            ".ui-choices-head" = { display = "flex", "align-items" = "baseline", "justify-content" = "space-between", gap = m.space_m }
+            ".ui-choices-note, .ui-choices-hint" = { margin = "0", color = c.muted, "font-size" = m.meta }
+            ".ui-choice-row" = { display = "flex", "justify-content" = "space-around", gap = ".5rem" }
+            ".ui-choice" = { display = "flex", "flex-direction" = "column", "align-items" = "center", gap = ".4rem", "min-width" = "4.5rem", padding = "0", font = "inherit", "font-size" = ".85rem", color = c.muted, background = "transparent", border = "0", cursor = "pointer", "touch-action" = "manipulation", "-webkit-tap-highlight-color" = "transparent" }
+            ".ui-choice-round" = { position = "relative", display = "grid", "place-items" = "center", width = "3.25rem", height = "3.25rem", "box-sizing" = "border-box", "border-radius" = "50%", border = "1px solid " + c.line, background = c.bg, color = c.fg }
+            ".ui-choice-round > .ui-icon" = { width = "1.35rem", height = "1.35rem" }
+            ".ui-choice:hover .ui-choice-round" = { background = c.hover }
+            ".ui-choice.picked, .ui-ask-yes" = { color = c.fg, "font-weight" = "600" }
+            ".ui-choice.picked .ui-choice-round" = { background = c.line, "border-color" = c.muted }
+            ".ui-choice-tick" = { position = "absolute", right = "-4px", bottom = "-3px", display = "grid", "place-items" = "center", width = "1.2rem", height = "1.2rem", "border-radius" = "50%", color = c.bg, background = c.fg }
+            ".ui-choice-tick .ui-icon" = { width = ".75rem", height = ".75rem" }
+            ".ui-choice-tick .ui-icon path" = { "stroke-width" = "3.5" }
+            ".ui-choice:focus-visible" = { outline = "none" }
+            ".ui-choice:focus-visible .ui-choice-round, .ui-wide:focus-visible" = { outline = focus, "outline-offset" = "2px" }
+            ".ui-wide" = { display = "flex", "align-items" = "center", "justify-content" = "center", gap = ".5rem", width = "100%", "min-height" = "3rem", padding = ".5rem 1rem", "box-sizing" = "border-box", font = "inherit", "font-size" = "1rem", color = c.fg, background = c.panel, border = "1px solid " + c.line, "border-radius" = m.radius_pill, cursor = "pointer" }
+            ".ui-wide:hover" = { background = c.hover }
             ".ui-toast" = { position = "fixed", top = "calc(env(safe-area-inset-top, 0px) + 4.35rem)", left = "50%", transform = "translateX(-50%)", "z-index" = "1001", padding = ".4rem .9rem", "border-radius" = m.radius_pill, background = c.panel, color = c.fg, border = "1px solid " + c.line, "box-shadow" = "0 6px 20px rgba(0,0,0,.35)", "font-size" = ".85rem", "white-space" = "nowrap", "pointer-events" = "none" }
             ".ui-toast.ok" = { color = c.health }
             ".ui-toast.danger" = { color = c.danger }
@@ -1022,10 +1119,10 @@ UiBaseStyles =>
             ".ui-search-input::-webkit-search-cancel-button" = { display = "none" }
             ".ui-search .ui-icon-button" = { width = "2.5rem", height = "2.5rem" }
             ".ui-sheet-overlay" = { "align-items" = "flex-end", padding = "0" }
-            ".ui-sheet" = { position = "relative", display = "flex", "flex-direction" = "column", width = "min(34rem, 100%)", height = "min(85dvh, 40rem)", "box-sizing" = "border-box", background = c.panel, color = c.fg, border = "1px solid " + c.line, "border-bottom" = "0", "border-radius" = "1rem 1rem 0 0", "box-shadow" = "0 -8px 30px rgba(0,0,0,.3)", "padding-bottom" = "env(safe-area-inset-bottom, 0px)" }
+            ".ui-sheet" = { position = "relative", display = "flex", "flex-direction" = "column", width = "min(34rem, 100%)", height = "min(85dvh, 40rem)", "box-sizing" = "border-box", background = c.panel, color = c.fg, border = "1px solid " + c.line, "border-bottom" = "0", "border-radius" = "1.5rem 1.5rem 0 0", "box-shadow" = "0 -8px 30px rgba(0,0,0,.3)", "padding-bottom" = "env(safe-area-inset-bottom, 0px)" }
             ".ui-sheet:focus" = { outline = "none" }
-            ".ui-sheet-grab" = { width = "2.5rem", height = "4px", margin = ".5rem auto .25rem", "border-radius" = m.radius_pill, background = c.line, "flex-shrink" = "0" }
-            ".ui-sheet-title" = { margin = "0", padding = ".25rem 1rem .5rem", "font-size" = "1.05rem" }
+            ".ui-sheet-grab" = { width = "2.25rem", height = "4px", margin = ".6rem auto .25rem", "border-radius" = m.radius_pill, background = c.muted, opacity = ".55", "flex-shrink" = "0" }
+            ".ui-sheet-title" = { margin = "0", padding = ".25rem 1rem .75rem", "text-align" = "center", "font-size" = "1.1rem", "font-weight" = "600" }
             ".ui-sheet-body" = { flex = "1 1 auto", "min-height" = "0", "overflow-y" = "auto", "overscroll-behavior" = "contain" }
             ".ui-sheet-foot" = { display = "flex", gap = ".5rem", padding = ".75rem 1rem 1rem", "border-top" = "1px solid " + c.line }
             | A hosted page's rules are scoped by the shell, and a bare `> *` or
@@ -1033,9 +1130,8 @@ UiBaseStyles =>
             | 2026-11-27: the search's glass grew to 60 px), so these name
             | classes.
             ".ui-sheet-foot .ui-button" = { flex = "1 1 auto" }
-            ".ui-list" = { display = "flex", "flex-direction" = "column", border = "1px solid " + c.line, "border-radius" = m.radius_chip, overflow = "hidden", background = c.bg }
-            ".ui-row" = { display = "flex", "align-items" = "center", gap = ".75rem", "min-height" = m.tap, padding = ".35rem .75rem", "box-sizing" = "border-box", width = "100%", font = "inherit", "text-align" = "left", color = c.fg, background = "transparent", border = "0", "border-bottom" = "1px solid " + c.line, "border-radius" = "0" }
-            ".ui-row:last-child" = { "border-bottom" = "0" }
+            ".ui-list" = { display = "flex", "flex-direction" = "column", gap = ".4rem" }
+            ".ui-row" = { display = "flex", "align-items" = "center", gap = ".75rem", "min-height" = m.tap, padding = ".35rem .75rem", "box-sizing" = "border-box", width = "100%", font = "inherit", "text-align" = "left", color = c.fg, background = c.panel, border = "1px solid " + c.line, "border-radius" = ".5rem" }
             ".ui-row.pressable" = { cursor = "pointer" }
             ".ui-row.pressable:hover" = { background = c.hover }
             ".ui-row-lead" = { display = "inline-flex", "align-items" = "center", "justify-content" = "center", "min-width" = "1.4rem", "flex-shrink" = "0" }
@@ -1084,7 +1180,7 @@ UiBaseStyles =>
             ".ui-item-title" = { overflow = "hidden", "text-overflow" = "ellipsis", "white-space" = "nowrap" }
             ".ui-item-meta" = { display = "flex", gap = ".45rem", "align-items" = "center", overflow = "hidden", "white-space" = "nowrap", "text-overflow" = "ellipsis", color = c.muted, "font-size" = m.meta }
             ".ui-item-trail" = { color = c.muted, "font-size" = "1.3rem", "line-height" = "1", "flex-shrink" = "0" }
-            ".ui-fab" = { position = "fixed", left = "50%", bottom = "calc(1.75rem + env(safe-area-inset-bottom, 0px))", transform = "translateX(-50%)", "z-index" = "15", display = "inline-flex", "align-items" = "center", "justify-content" = "center", width = "4.2rem", height = "4.2rem", padding = "0", color = "#ffffff", background = c.accent, border = "1px solid " + c.line, "border-radius" = "50%", "box-shadow" = "0 8px 24px rgba(0,0,0,.35)", cursor = "pointer" }
+            ".ui-fab" = { position = "fixed", left = "50%", bottom = "calc(1.75rem + env(safe-area-inset-bottom, 0px))", transform = "translateX(-50%)", "z-index" = "15", display = "inline-flex", "align-items" = "center", "justify-content" = "center", width = "4.2rem", height = "4.2rem", padding = "0", color = c.fg, background = c.panel, border = "1px solid " + c.muted, "border-radius" = "50%", "box-shadow" = "0 8px 24px rgba(0,0,0,.35)", cursor = "pointer" }
             ".ui-fab .ui-icon" = { width = "1.7rem", height = "1.7rem" }
             ".ui-dial-scrim" = { position = "fixed", inset = "0", "z-index" = "14", background = "rgba(8,11,18,.45)" }
             ".ui-dial" = { position = "fixed", left = "50%", bottom = "calc(6.25rem + env(safe-area-inset-bottom, 0px))", transform = "translateX(-50%)", "z-index" = "15", display = "flex", "flex-direction" = "column", "align-items" = "center", gap = ".6rem" }

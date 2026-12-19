@@ -120,20 +120,39 @@ emit UiEmptyState { title = "Nothing to do", text = "Add a task with +.", action
 assert empty.value.attrs.class = "ui-empty"
 assert empty.value.children[1].children = ["Add a task with +."]
 
+| ── Choices ────────────────────────────────────────────
+
+emit UiChoices { title = "Theme", note = "on all your devices", items = [{ label = "Dark", icon = "moon", click = { _class = "SetTheme", value = "dark" }, picked = true }, { label = "Light", icon = "sun", click = "Light", picked = false }], hint = null } to this get theme_card
+assert theme_card.value.attrs.class = "ui-choices"
+assert theme_card.value.children[0].children[0].children = ["Theme"]
+assert theme_card.value.children[0].children[1].children = ["on all your devices"]
+assert theme_card.value.children[2] = null
+picks = theme_card.value.children[1]
+assert picks.attrs = { class = "ui-choice-row", role = "group", "aria-label" = "Theme" }
+assert picks.children[0].attrs = { class = "ui-choice picked", type = "button", "aria-pressed" = "true" }
+assert picks.children[0].on.click = { _class = "SetTheme", value = "dark" }
+assert picks.children[0].children[0].children[0].tag = "svg"
+assert picks.children[0].children[0].children[1].attrs.class = "ui-choice-tick"
+assert picks.children[0].children[1].children = ["Dark"]
+assert picks.children[1].attrs["aria-pressed"] = "false"
+assert picks.children[1].children[0].children[1] = null
+emit UiWideAction { icon = "check", label = "Send it", click = "SendIt" } to this get wide
+assert wide.value.attrs.class = "ui-wide"
+assert wide.value.children[1].children = ["Send it"]
+
 | ── Dialogs ────────────────────────────────────────────
 
 emit UiDialog { title = "Edit task", body = ["the form"], foot = [del.value], close = "CloseEditor" } to this get dialog
-assert dialog.value.attrs.class = "ui-overlay"
-| The scrim and the ✕ both close.
+assert dialog.value.attrs.class = "ui-overlay ui-sheet-overlay"
+| A tap outside and a swipe down both close; there is no ✕.
 assert dialog.value.children[0].on.click = "CloseEditor"
 panel = dialog.value.children[1]
 assert panel.attrs.role = "dialog"
 assert panel.attrs["aria-label"] = "Edit task"
-assert panel.children[0].children[0].children = ["Edit task"]
-assert panel.children[0].children[1].on.click = "CloseEditor"
+assert panel.on.edgeclose = "CloseEditor"
+assert panel.children[1].children = ["Edit task"]
 assert panel.children[2].children = ["the form"]
-assert panel.children[4].children = [del.value]
-| No foot: no second hairline either.
+assert panel.children[3].children = [del.value]
 emit UiDialog { title = "Details", body = ["x"], foot = [], close = "Close" } to this get footless
 assert footless.value.children[1].children[3] = null
 
@@ -142,20 +161,19 @@ assert ask.value.attrs.class = "ui-overlay ui-confirm-overlay"
 assert ask.value.children[0].on.click = "CancelDelete"
 popup = ask.value.children[1]
 assert popup.attrs.role = "alertdialog"
-card = popup.children[0]
-assert card.children[0].children[0].attrs.class = "ui-ask-sign"
-assert card.children[0].children[0].children[0].tag = "svg"
-assert card.children[0].children[1].children = ["Delete this task?"]
-assert card.children[0].children[2].children = ["Buy milk"]
-assert card.children[0].children[3].children = ["It cannot be brought back."]
-assert card.children[1].attrs.class = "ui-button danger ui-ask-yes"
+assert popup.on.edgeclose = "CancelDelete"
+card = popup.children[1]
+assert card.children[0].children[0].children = ["Delete this task?"]
+assert card.children[0].children[1].children = ["Buy milk"]
+assert card.children[0].children[2].children = ["It cannot be brought back."]
+assert card.children[1].attrs.class = "ui-choice ui-ask-yes"
+assert card.children[1].children[1].children = ["Delete"]
 assert card.children[1].on.click = { _class = "Delete", id = 7 }
-assert popup.children[1].attrs.class = "ui-button quiet ui-ask-no"
-assert popup.children[1].on.click = "CancelDelete"
-assert popup.children[1].children = ["Cancel"]
+| Away from it is the no: no Cancel.
+assert popup.children[2] = null
 | Where it is used: a framed card each, no link.
 emit UiConfirmPopup { title = "Move “tram.jpg” to the trash?", subject = null, note = "It stops showing where it is used:", yes = "Move to trash", yes_click = "BinAnyway", no = "KeepIt", refs = [{ label = "Keepsake: The last tram", note = "a memory" }] } to this get ask_refs
-refs = ask_refs.value.children[1].children[0].children[0].children[3]
+refs = ask_refs.value.children[1].children[1].children[0].children[2]
 assert refs.attrs.class = "ui-ask-refs"
 assert refs.children[0].children[0].children = ["Keepsake: The last tram"]
 assert refs.children[0].children[1].children = ["a memory"]
@@ -186,17 +204,17 @@ emit UiBaseStyles to this get dark
 | No big button is filled with the accent (the owner, 2026-12-19).
 assert dark.value[".ui-button.primary"].background = "#161b22"
 loop name over [".ui-tab.picked", ".ui-chip.picked"]
-    assert dark.value[name].background = "#30363d"
+    assert dark.value[name].background ≠ "#2f81f7"
 assert dark.value[".ui-card"]["border-radius"] = ".75rem"
 assert dark.value[".ui-button"]["min-height"] = "46px"
 assert dark.value[".ui-input, .ui-field select, .ui-field textarea"]["font-size"] = "16px"
 emit UseTheme { name = "light" } to this
 emit UiBaseStyles to this get light
 assert light.value[".ui-button.primary"].background = "#f6f8fa"
-assert light.value[".ui-tab.picked"].background = "#d0d7de"
+assert light.value[".ui-chip.picked"].background = "#d0d7de"
 assert light.value[".ui-card"].background = "#f6f8fa"
 | Every class a component draws has its rule.
-loop name over [".ui-button", ".ui-icon-button", ".ui-tabs", ".ui-tab", ".ui-tabbar", ".ui-tabbar-tab", ".ui-tabbar-dot", ".ui-chips", ".ui-chip", ".ui-field", ".ui-field-label", ".ui-card", ".ui-section-head", ".ui-status-line", ".ui-dot", ".ui-empty", ".ui-overlay", ".ui-scrim", ".ui-dialog", ".ui-dialog-head", ".ui-dialog-foot", ".ui-divider", ".ui-bar", ".ui-bar-fill", ".ui-spark", ".ui-spark-chart", ".ui-page", ".ui-icon"]
+loop name over [".ui-button", ".ui-icon-button", ".ui-tabs", ".ui-tab", ".ui-tabbar", ".ui-tabbar-tab", ".ui-tabbar-dot", ".ui-chips", ".ui-chip", ".ui-field", ".ui-field-label", ".ui-card", ".ui-section-head", ".ui-status-line", ".ui-dot", ".ui-empty", ".ui-overlay", ".ui-scrim", ".ui-dialog", ".ui-choices", ".ui-choice", ".ui-choice-round", ".ui-choice-tick", ".ui-wide", ".ui-dialog-foot", ".ui-divider", ".ui-bar", ".ui-bar-fill", ".ui-spark", ".ui-spark-chart", ".ui-page", ".ui-icon"]
     assert light.value[name] ∈ Object
 
 
@@ -358,7 +376,7 @@ emit UseTheme { name = "dark" } to this
 emit UiBaseStyles to this get screen_rules
 assert screen_rules.value[".ui-page.narrow"].width = "min(100%, 40rem)"
 assert screen_rules.value[".ui-item.stripe-warn"]["border-left-color"] = "#d29922"
-assert screen_rules.value[".ui-fab"].background = "#2f81f7"
+assert screen_rules.value[".ui-fab"].background = "#161b22"
 
 emit UiTitleField { value = "letter.pdf", label = "Name", change = "NameTyped", rows = 2 } to this get title_field
 assert title_field.value.tag = "textarea"
@@ -380,19 +398,20 @@ assert down.value.tag = "svg"
 
 emit UiActionSheet { title = "old.txt", note = "In the trash", actions = [{ label = "Restore", click = { _class = "Restore", id = 1 }, danger = false }, { label = "Delete for good", click = "AskForever", danger = true }], no = "CloseActions" } to this get acts
 assert acts.value.children[0].on.click = "CloseActions"
-sheet_card = acts.value.children[1].children[0]
+sheet_card = acts.value.children[1].children[1]
 assert sheet_card.children[0].children[0].children = ["old.txt"]
 assert sheet_card.children[1].attrs.class = "ui-ask-line"
 assert sheet_card.children[1].on.click = { _class = "Restore", id = 1 }
 assert sheet_card.children[2].attrs.class = "ui-ask-line danger"
-assert acts.value.children[1].children[1].children = ["Cancel"]
+assert acts.value.children[1].on.edgeclose = "CloseActions"
+assert acts.value.children[1].children[2] = null
 
 | Held: a row's quick actions — the name and its note, a row of tiles
 | per pick (the true one lit), then Open as a line.
 emit UiQuickSheet { title = "Water the plants", note = "To do · due today", actions = [{ label = "Open task", click = { _class = "QuickOpen", id = 7 }, icon = { tag = "svg", children = [] } }], picks = [{ label = "Status", items = [{ label = "To do", click = "A", picked = true, icon = { tag = "svg", children = [] }, sub = null }, { label = "Done", click = "B", picked = false, icon = null, sub = "Mon 30" }] }], no = "QuickClose" } to this get quick
 assert quick.value.children[0].on.click = "QuickClose"
 assert quick.value.children[1].attrs.class = "ui-confirm ui-actions ui-quick"
-quick_card = quick.value.children[1].children[0]
+quick_card = quick.value.children[1].children[1]
 assert quick_card.children[0].children[0].children = ["Water the plants"]
 assert quick_card.children[0].children[1].children = ["To do · due today"]
 assert quick_card.children[1].attrs.class = "ui-quick-pick"
