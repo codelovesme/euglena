@@ -359,8 +359,9 @@ UiChoices { title ∈ Any, note ∈ Any, items ∈ Array, hint ∈ Any } =>
     if hint ∈ String and hint ≠ "", parts += [{ tag = "p", attrs = { class = "ui-choices-hint" }, children = [hint] }]
     return Node { value = { tag = "section", attrs = { class = "ui-choices" }, children = parts } }
 
-| A text box's action, under it: one full-width framed pill, an icon and
-| its word ("✓ Send it"; Gems, 2026-12-18).
+| A text box's action, under it: one full-width framed button with the
+| box's own corners (no pill: the owner, 2026-12-23), an icon and its word
+| ("✓ Add tag"). Never a lone round ✓ beside a box.
 UiWideAction { icon ∈ Any, label ∈ Any, click ∈ Any } =>
     parts = []
     if icon ∈ String and icon ≠ ""
@@ -962,9 +963,9 @@ UiBaseStyles =>
             ".ui-button" = { display = "inline-flex", "align-items" = "center", "justify-content" = "center", gap = ".4rem", "min-height" = m.tap, padding = "0 " + m.space_m, font = "inherit", "font-size" = m.button, "line-height" = "1.2", color = c.fg, background = c.hover, border = "1px solid " + c.line, "border-radius" = m.radius_control, cursor = "pointer", "touch-action" = "manipulation", "white-space" = "nowrap" }
             ".ui-button:hover" = { "border-color" = c.accent }
             ".ui-button:focus-visible, .ui-icon-button:focus-visible, .ui-tab:focus-visible, .ui-chip:focus-visible, .ui-card.pressable:focus-visible" = { outline = focus, "outline-offset" = "2px" }
-            ".ui-button.primary" = { color = c.fg, background = c.panel, "border-color" = c.line, "border-radius" = m.radius_pill, "font-weight" = "600" }
+            ".ui-button.primary" = { color = c.fg, background = c.panel, "border-color" = c.line, "border-radius" = m.radius_control, "font-weight" = "600" }
             ".ui-button.primary:hover" = { background = c.hover }
-            ".ui-button.danger" = { color = c.fg, background = c.panel, "border-color" = c.line, "border-radius" = m.radius_pill, "font-weight" = "600" }
+            ".ui-button.danger" = { color = c.fg, background = c.panel, "border-color" = c.line, "border-radius" = m.radius_control, "font-weight" = "600" }
             ".ui-button.danger:hover" = { background = c.hover }
             ".ui-button.quiet" = { color = c.muted, background = "transparent", "border-color" = "transparent" }
             ".ui-button.quiet:hover" = { color = c.fg, background = c.hover }
@@ -1104,7 +1105,7 @@ UiBaseStyles =>
             ".ui-choice-tick .ui-icon path" = { "stroke-width" = "3.5" }
             ".ui-choice:focus-visible" = { outline = "none" }
             ".ui-choice:focus-visible .ui-choice-round, .ui-wide:focus-visible" = { outline = focus, "outline-offset" = "2px" }
-            ".ui-wide" = { display = "flex", "align-items" = "center", "justify-content" = "center", gap = ".5rem", width = "100%", "min-height" = "3rem", padding = ".5rem 1rem", "box-sizing" = "border-box", font = "inherit", "font-size" = "1rem", color = c.fg, background = c.panel, border = "1px solid " + c.line, "border-radius" = m.radius_pill, cursor = "pointer" }
+            ".ui-wide" = { display = "flex", "align-items" = "center", "justify-content" = "center", gap = ".5rem", width = "100%", "min-height" = "3rem", padding = ".5rem 1rem", "box-sizing" = "border-box", font = "inherit", "font-size" = "1rem", color = c.fg, background = c.panel, border = "1px solid " + c.line, "border-radius" = m.radius_control, cursor = "pointer" }
             ".ui-wide:hover" = { background = c.hover }
             ".ui-toast" = { position = "fixed", top = "calc(env(safe-area-inset-top, 0px) + 4.35rem)", left = "50%", transform = "translateX(-50%)", "z-index" = "1001", padding = ".4rem .9rem", "border-radius" = m.radius_pill, background = c.panel, color = c.fg, border = "1px solid " + c.line, "box-shadow" = "0 6px 20px rgba(0,0,0,.35)", "font-size" = ".85rem", "white-space" = "nowrap", "pointer-events" = "none" }
             ".ui-toast.ok" = { color = c.health }
