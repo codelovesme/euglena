@@ -1,0 +1,44 @@
+| The file page, exercised as a fixture: the bar, its menu, renaming and the
+| trash, as values.
+
+link "../ui.gene.code"
+link "../filepage.gene.code"
+
+| The palette as it says itself: `palette` reads the theme from a store.
+Palette =>
+    return Colors { bg = "#000", fg = "#fff", panel = "#111", line = "#333", muted = "#888" }
+
+file = { _id = "f1", name = "Rent.pdf" }
+
+emit FilePageBack { label = "Home, in Drive", href = "/drive/folders/d1" } to this get away
+assert away.value.tag = "a"
+assert away.value.attrs.href = "/drive/folders/d1"
+emit FilePageBack { label = "PDF", click = "ShowList", class = "in-list" } to this get home
+assert home.value.tag = "button"
+assert home.value.on.click = "ShowList"
+assert home.value.attrs.class = "file-page-back in-list"
+
+emit FilePageBar { back = home.value, title = "Rent.pdf", under = "Page 3 of 12", acts = [] } to this get bar
+assert bar.value.children[1].children[0].children[0] = "Rent.pdf"
+assert bar.value.children[1].children[1].children[0] = "Page 3 of 12"
+emit FilePageBar { back = home.value, title = "Rent.pdf", under = null, acts = [] } to this get bare
+emit FilePageView { key = "f1", children = [bare.value] } to this get page
+assert page.value.children[0].children[1].children[1] = null
+
+emit FilePageMore { file = file, open = false, toggle = "Toggle", items = [], rename = "Name", save = "Save", bin = "Bin" } to this get shut
+assert shut.value.children[1] = null
+emit FilePageMore { file = file, open = true, toggle = "Toggle", items = [{ label = "Print", click = "Print", danger = false, icon = "print" }], rename = "Name", save = "Save", bin = "Bin" } to this get open
+lines = open.value.children[2].children
+assert lines[0].on.click = "Name"
+assert lines[1].on.click = "Print"
+assert lines[2].on.click = "Save"
+assert lines[3].attrs.href = "/drive/files/f1"
+assert lines[4].on.click = "Bin"
+assert lines[5] = null
+
+emit FilePageRename { name = "Rent.pdf", change = "Typed", cancel = "Stop", save = "Save" } to this get rename
+assert rename.value.attrs.class = "ui-overlay ui-sheet-overlay file-page-sheet file-page-rename"
+emit FilePageBin { title = "Move this PDF to the trash?", uses = [{ app = "todo", ref = "t1", label = "Pay" }], yes = "Yes", no = "No" } to this get popup
+assert popup ∈ Node
+emit FilePageStyles to this get rules
+assert rules.value[".file-page"].position = "fixed"

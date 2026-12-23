@@ -217,7 +217,6 @@ assert light.value[".ui-card"].background = "#f6f8fa"
 loop name over [".ui-button", ".ui-icon-button", ".ui-tabs", ".ui-tab", ".ui-tabbar", ".ui-tabbar-tab", ".ui-tabbar-dot", ".ui-chips", ".ui-chip", ".ui-field", ".ui-field-label", ".ui-card", ".ui-section-head", ".ui-status-line", ".ui-dot", ".ui-empty", ".ui-overlay", ".ui-scrim", ".ui-dialog", ".ui-choices", ".ui-choice", ".ui-choice-round", ".ui-choice-tick", ".ui-wide", ".ui-dialog-foot", ".ui-divider", ".ui-bar", ".ui-bar-fill", ".ui-spark", ".ui-spark-chart", ".ui-page", ".ui-icon"]
     assert light.value[name] ∈ Object
 
-
 | ── From To Do (tickets 350, 353–355) ──────────────────
 
 emit UiSegmented { label = "Priority", items = [{ label = "High", click = { _class = "Picked", value = "High" }, picked = true, dot = "#eab308" }, { label = "Low", click = "PickLow", picked = false, dot = null }] } to this get seg
@@ -244,6 +243,10 @@ assert menu.value[1].children[0].attrs.class = "ui-menu-item"
 assert menu.value[1].children[1].attrs.class = "ui-menu-item danger"
 assert menu.value[1].children[1].children[0].tag = "svg"
 assert menu.value[1].children[1].on.click = { _class = "AskDelete", id = 7 }
+| One that leads to another application is a link.
+emit UiMenu { label = "This file", items = [{ label = "Open in Drive", click = null, href = "/drive/files/f1", danger = false, icon = "folder" }], close = "CloseMenu", place = "below-end" } to this get leads
+assert leads.value[1].children[0].tag = "a"
+assert leads.value[1].children[0].attrs.href = "/drive/files/f1"
 
 emit UiAddButton { label = "Photo", icon = "camera", click = "AttachPhoto" } to this get add_photo
 assert add_photo.value.attrs.class = "ui-add"
