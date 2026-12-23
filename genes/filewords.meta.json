@@ -1,0 +1,10 @@
+{
+  "id": "euglena/filewords",
+  "title": "File words",
+  "purpose": "The words for one of Drive's files: when it was written, the folder it is in, its name without its ending; the same in every application that lists or opens them.",
+  "triggers": [
+    {
+      "kind": "manual"
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+| One of Drive's files, open in the application for its kind (the text, the
+| PDF, the drawing): the page every such application has, so that a file is
+| renamed, saved, binned and left the same way in all of them. Tickets 493,
+| 495 and 496 in my-euglena-apps.
+|
+| The page is `FilePageView`: a bar (`FilePageBar`) with "‹" and where it
+| leads, the file's name over one quiet line about it, what is done most as
+| an icon, and the rest in "⋯" (`FilePageMore`); under it a room that scrolls
+| (`FilePageRoom`) or whatever the application puts there. Over it come
+| `FilePageRename`, and `FilePageBin` when something uses the file.
+|
+| Nothing is kept here and nothing is asked of Drive: the application says
+| what is open and hears the presses. Needs the `ui` and `palette` genes. The
+| words for when and where a file is are the `filewords` gene's.
+
+| The whole page, over the shell's own bar. `key` tells one page from the
+| next, so nothing of the last one stays.
+FilePageView { key ∈ Any, children ∈ Array } =>
+    return Node { value = { tag = "div", attrs = { class = "file-page", "data-code-key" = key }, children = children } }
+
+| "‹ label": `href` when it leads to another application, `click` when not.
+| `class` is added, for an application's own rules.
+FilePageBack { label ∈ String, href ∈ Any, click ∈ Any, class ∈ Any } =>
+    named = "file-page-back"
+    if class ∈ String and class ≠ "", named = "file-page-back " + class
+    if href ∈ String and href ≠ ""
+        return Node { value = { tag = "a", attrs = { class = named, href = href }, children = ["‹ " + label] } }
+    on = {}
+    if click ≠ null, on = { click = click }
+    return Node { value = { tag = "button", attrs = { class = named, type = "button" }, on = on, children = ["‹ " + label] } }
+
+| `under` is the line below the name: words, a node, or null.
+FilePageBar { back ∈ Any, title ∈ String, under ∈ Any, acts ∈ Array } =>
+    said ∈ Array of Any = [{ tag = "strong", children = [title] }]
+    if under ∈ String and under ≠ "", said += [{ tag = "span", children = [under] }]
+    if under ∈ Object, said += [under]
+    return Node { value = { tag = "div", attrs = { class = "file-page-bar" }, children = [back, { tag = "div", attrs = { class = "file-page-name" }, children = said }, { tag = "div", attrs = { class = "file-page-acts" }, children = acts }] } }
+
+| "⋯": Rename, then `items` (`UiMenu`'s, the application's own), Download,
+| Open in Drive and Move to trash. An empty press leaves its line out.
+FilePageMore { file ∈ {}, open ∈ Boolean, toggle ∈ Any, items ∈ Array, rename ∈ Any, save ∈ Any, bin ∈ Any } =>
+    emit UiMenuButton { label = "More for this file", open = open, click = toggle } to this get dots
+    parts ∈ Array of Any = [dots.value]
+    if open
+        lines ∈ Array of Any = []
+        if rename ≠ null, lines += [{ label = "Rename", click = rename, danger = false, icon = "edit" }]
+        lines = lines + items
+        if save ≠ null, lines += [{ label = "Download", click = save, danger = false, icon = "download" }]
+        lines += [{ label = "Open in Drive", click = null, href = "/drive/files/" + file._id, danger = false, icon = "folder" }]
+        if bin ≠ null, lines += [{ label = "Move to trash", click = bin, danger = true, icon = "bin" }]
+        emit UiMenu { label = file.name, items = lines, close = toggle, place = "below-end" } to this get menu
+        parts = parts + menu.value
+    return Node { value = { tag = "div", attrs = { class = "file-page-more" }, children = parts } }
+
+| What scrolls under the bar. `class` is added to the column in it.
+FilePageRoom { class ∈ Any, children ∈ Array } =>
+    named = "file-page-inner"
+    if class ∈ String and class ≠ "", named = "file-page-inner " + class
+    return Node { value = { tag = "div", attrs = { class = "file-page-room" }, children = [{ tag = "div", attrs = { class = named }, children = children }] } }
+
+| A quiet line in the middle: "Opening…", why there is nothing to see.
+FilePageWait { text ∈ String } =>
+    return Node { value = { tag = "p", attrs = { class = "file-page-wait", role = "status" }, children = [text] } }
+
+FilePageRename { name ∈ String, change ∈ Any, cancel ∈ Any, save ∈ Any } =>
+    emit UiInput { name = "file-name", value = name, placeholder = "Name", type = "text", change = change } to this get input
+    emit UiField { label = "Name", control = input.value, hint = null, error = null } to this get field
+    emit UiButton { label = "Cancel", click = cancel, kind = "quiet" } to this get no
+    emit UiButton { label = "Rename", click = save, kind = "primary" } to this get yes
+    emit FilePageSheet { title = "Rename", children = [field.value], foot = [no.value, yes.value], close = cancel, class = "file-page-rename" } to this get sheet
+    return sheet
+
+| A sheet only as tall as what is in it.
+FilePageSheet { title ∈ String, children ∈ Array, foot ∈ Array, close ∈ Any, class ∈ String } =>
+    emit UiSheet { title = title, body = [{ tag = "div", attrs = { class = "file-page-pad" }, children = children }], foot = foot, close = close } to this get sheet
+    return Node { value = sheet.value + { attrs = { class = "ui-overlay ui-sheet-overlay file-page-sheet " + class } } }
+
+| Asked only when something uses the file: `uses` as Drive's `InUse` has them.
+FilePageBin { title ∈ String, uses ∈ Array, yes ∈ Any, no ∈ Any } =>
+    refs = []
+    loop one over uses
+        app_name = "Keepsake"
+        if one.app = "todo", app_name = "To Do"
+        refs += [{ label = one.label, note = app_name }]
+    emit UiConfirmPopup { title = title, subject = null, note = "In the trash it stops showing where it is used:", yes = "Move to trash", yes_click = yes, no = no, refs = refs, icon = "bin" } to this get popup
+    return popup
+
+| The rules of all of it, added to `UiBaseStyles`'.
+FilePageStyles =>
+    emit Palette to this get c
+    return FilePageRules {
+        value = {
+            | As tall as what the keyboard leaves of the screen (`--seen-*`, the
+            | shell's `find-bar.js`).
+            ".file-page" = { position = "fixed", left = "0", right = "0", top = "var(--seen-top, 0px)", height = "var(--seen-height, 100dvh)", "z-index" = "900", display = "flex", "flex-direction" = "column", background = c.bg, color = c.fg }
+            ".file-page-bar" = { display = "grid", "grid-template-columns" = "minmax(0,1fr) minmax(0,auto) minmax(0,1fr)", "align-items" = "center", gap = ".5rem", padding = "calc(.4rem + env(safe-area-inset-top, 0px)) 1rem .4rem", "min-height" = "3.75rem", background = c.panel, "border-bottom" = "1px solid " + c.line }
+            ".file-page-name" = { display = "flex", "flex-direction" = "column", "align-items" = "center", "line-height" = "1.3", "min-width" = "0" }
+            ".file-page-name strong, .file-page-name span" = { "max-width" = "100%", overflow = "hidden", "text-overflow" = "ellipsis", "white-space" = "nowrap" }
+            ".file-page-name strong" = { "font-size" = ".95rem" }
+            ".file-page-name span" = { "font-size" = ".8rem", color = c.muted }
+            ".file-page-acts" = { display = "flex", "justify-content" = "flex-end", "align-items" = "center" }
+            ".file-page-more" = { position = "relative", display = "flex" }
+            ".file-page-back" = { "min-width" = "0", padding = "0", border = "0", background = "transparent", color = c.muted, font = "inherit", "font-weight" = "600", "min-height" = "44px", display = "flex", "align-items" = "center", "text-decoration" = "none", cursor = "pointer", "white-space" = "nowrap", overflow = "hidden" }
+            ".file-page-back:hover" = { color = c.fg }
+            ".file-page-room" = { flex = "1 1 0", "min-height" = "0", "overflow-y" = "auto", "overscroll-behavior" = "contain", display = "flex", "flex-direction" = "column" }
+            ".file-page-inner" = { flex = "1 0 auto", width = "100%", "max-width" = "46rem", margin = "0 auto", padding = "0 1rem", display = "flex", "flex-direction" = "column" }
+            ".file-page-wait" = { color = c.muted, "text-align" = "center", margin = "1.5rem 1rem" }
+            ".file-page-sheet .ui-sheet" = { height = "auto", "max-height" = "85dvh" }
+            ".file-page-pad" = { display = "flex", "flex-direction" = "column", gap = ".75rem", padding = "0 1rem 1rem" }
+        }
+    }

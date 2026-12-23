@@ -1,0 +1,10 @@
+{
+  "id": "euglena/filepage",
+  "title": "File page",
+  "purpose": "One of Drive's files open in the application for its kind: the bar with the way back, its name and what is done with it, renaming and moving to the trash, the same in every such application.",
+  "triggers": [
+    {
+      "kind": "manual"
+    }
+  ]
+}

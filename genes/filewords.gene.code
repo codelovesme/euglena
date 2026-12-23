@@ -1,0 +1,59 @@
+| The words for one of Drive's files, the same in every application that lists
+| or opens them: when, in which folder, and its name without its ending.
+| Tickets 495 and 496 in my-euglena-apps. Needs organelles called `time`,
+| `math`, `strings` and `arrays`.
+
+file_words_months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+| "today, 17:20", "yesterday, 09:02", "19 Nov, 20:31", "3 Nov 2025".
+FileWordsWhen { at ∈ Any } =>
+    if at ∉ Number
+        return FileWords { value = "" }
+    emit TimezoneOffset to time get offset
+    ahead = 0
+    if offset.value ∈ Number, ahead = offset.value * 60
+    emit Timestamp to time get now
+    emit Div { value = now.value + ahead, by = 86400 } to math get today
+    emit Div { value = at + ahead, by = 86400 } to math get day
+    emit Mod { value = at + ahead, by = 86400 } to math get rest
+    emit Div { value = rest.value, by = 3600 } to math get hour
+    emit Mod { value = rest.value, by = 3600 } to math get left
+    emit Div { value = left.value, by = 60 } to math get minute
+    h = hour.value
+    m = minute.value
+    emit Pad { value = "$h", width = 2, fill = "0" } to strings get hh
+    emit Pad { value = "$m", width = 2, fill = "0" } to strings get mm
+    clock_said = ", " + hh.value + ":" + mm.value
+    if day.value = today.value
+        return FileWords { value = "today" + clock_said }
+    if day.value = today.value - 1
+        return FileWords { value = "yesterday" + clock_said }
+    emit DateFromDays { days = day.value } to time get date
+    emit DateFromDays { days = today.value } to time get this_day
+    d = date.day
+    y = date.year
+    said = "$d " + file_words_months[date.month - 1]
+    if y ≠ this_day.year
+        return FileWords { value = said + " $y" }
+    return FileWords { value = said + clock_said }
+
+| The folder a file is in, by its path without the person's id and its name.
+FileWordsFolder { file ∈ {} } =>
+    if file.key ∉ String
+        return FileWords { value = "Drive" }
+    emit Split { value = file.key, separator = "/" } to strings get parts
+    emit Length { value = parts.value } to arrays get many
+    if many.value < 3
+        return FileWords { value = "Drive" }
+    return FileWords { value = parts.value[many.value - 2] }
+
+| "Shopping" and "txt" of "Shopping.txt".
+FileWordsStem { name ∈ String } =>
+    emit Split { value = name, separator = "." } to strings get parts
+    emit Length { value = parts.value } to arrays get many
+    if many.value < 2
+        return FileWordsName { value = name, ext = "" }
+    ext = parts.value[many.value - 1]
+    emit Length { value = ext } to strings get tail
+    emit Slice { value = name, start = 0, end = -1 - tail.value } to strings get stem
+    return FileWordsName { value = stem.value, ext = ext }
