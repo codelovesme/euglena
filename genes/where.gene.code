@@ -1,0 +1,71 @@
+| Where the reader is: an application opens again where it was left.
+|
+| A phone throws a background application away after a while and starts it
+| afresh when its icon is tapped. This gene keeps one record on the device,
+| per application and per reader, and hands it back at the next start.
+|
+| The application holds *everything that decides which page is on the screen*
+| in one record of its own, and draws from nothing else:
+|
+|   where = { tab = "home", page = "", item = "", search = "" }
+|
+| and says two things:
+|
+|   as it wakes   emit WhereBack { app = "gems", start = where } to this get back
+|                 where = back.where
+|   in its Draw   emit WhereKeep { app = "gems", where = where } to this
+|
+| Going somewhere is changing the record (`where.page = "item"`). So a page
+| added later is kept without anyone thinking of it: there is no other way to
+| open it.
+|
+| What belongs in it: the place, the open page and what it is open on, the
+| pages under it, a search or a filter. What does not: answers of a service
+| (asked again), a menu or a popup, and text on its way to being sent. A page
+| whose thing has gone meanwhile says so, or is left, as after any answer.
+|
+| `start` is where the application begins with nothing kept, and gives a
+| field added since its first value. A field whose *kind* of value changes
+| takes a new name.
+|
+| Needs two aliases named as every application here names them: `store`
+| (storage) and `json`. The reader is `id:who`; signed out, nothing is kept.
+
+| The record as last written, so that drawing again writes nothing.
+where_kept = ""
+
+WhereBack { app ∈ String, start ∈ {} } =>
+    emit WhereKey { app = app } to this get key
+    if key.value = ""
+        return WhereWas { where = start }
+    emit Get { key = key.value } to store get kept
+    if kept.value ∉ String or kept.value = ""
+        return WhereWas { where = start }
+    emit Parse { text = kept.value } to json get read
+    if read ∈ Exception
+        return WhereWas { where = start }
+    emit WhereFrom { start = start, kept = read.value } to this get from
+    return from
+
+WhereKeep { app ∈ String, where ∈ {} } =>
+    emit WhereKey { app = app } to this get key
+    if key.value = ""
+        return Noted
+    emit Stringify { value = where } to json get text
+    if text ∈ Exception or text.value = where_kept
+        return Noted
+    where_kept = text.value
+    emit Set { key = key.value, value = text.value } to store
+    return Noted
+
+| What was kept, over where the application starts.
+WhereFrom { start ∈ {}, kept ∈ Any } =>
+    if kept ∉ Object
+        return WhereWas { where = start }
+    return WhereWas { where = start + kept }
+
+WhereKey { app ∈ String } =>
+    emit Get { key = "id:who" } to store get who
+    if who.value ∉ String or who.value = ""
+        return WhereKeyed { value = "" }
+    return WhereKeyed { value = "where:" + app + ":" + who.value }
