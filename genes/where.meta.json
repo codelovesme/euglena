@@ -1,0 +1,10 @@
+{
+  "id": "euglena/where",
+  "title": "Where",
+  "purpose": "Keeps where the reader is in an application on the device, so that it opens again on the same page after the phone has thrown it away.",
+  "triggers": [
+    {
+      "kind": "manual"
+    }
+  ]
+}
