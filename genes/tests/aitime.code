@@ -1,0 +1,77 @@
+| The aitime gene, exercised as a fixture: a store in memory and a
+| membrane that answers as auth does.
+
+link "support/ai_time_store.so" as store
+link "support/ai_time_auth.so" as server
+link "../aitime.gene.code"
+
+| Without a sign-in it is noted, not told, and nobody is held back.
+emit AiTimeOpen { app = "mike", secret = "", classes = ["Ask"] } to this
+emit AiTimeNote { owner = "ada@test", seconds = 1.5, began_at = null } to this get noted
+assert noted.seconds = 1.5
+emit AiTimeTell to this get told
+assert told.count = 0
+emit AiTimeOf { owner = "ada@test" } to this get free
+assert free.allowed
+
+| Signed in: declared at once; what is still gathered waits its minute.
+emit AiTimeOpen { app = "mike", secret = "right", classes = ["Ask"] } to this
+emit AiTimeTell to this get told_2
+assert told_2.count = 0
+emit Seen to server get seen
+assert seen.declared[0].name = "ai"
+assert seen.declared[0].shared
+assert seen.declared[0].classes = ["Ask"]
+assert seen.uses = []
+
+| Two answers are one use; one without the server's word is timed here.
+emit AiTimeNote { owner = "ada@test", seconds = 2, began_at = 5 } to this
+emit Timestamp to core get now
+emit AiTimeNote { owner = "bob@test", seconds = null, began_at = now.value - 7 } to this get timed
+assert timed.seconds ≥ 7
+emit AiTimeNote { owner = "", seconds = 4, began_at = null } to this get nobody
+assert nobody.seconds = 0
+
+| An auth that is away is told later, and once.
+aitime_gather = 0
+emit Away { away = true } to server
+emit AiTimeTell to this get told_3
+assert told_3.count = 0
+emit AiTimeOf { owner = "ada@test" } to this get unknown
+assert unknown.allowed
+emit Away { away = false } to server
+emit AiTimeTell to this get told_4
+assert told_4.count = 2
+emit AiTimeTell to this get told_5
+assert told_5.count = 0
+emit Seen to server get seen_2
+assert seen_2.uses[0].subject = "ada@test"
+assert seen_2.uses[0].amount = 3.5
+assert seen_2.uses[1].subject = "bob@test"
+
+| Whether anything is left, asked once a minute at most, and again after
+| a use was told.
+emit Spent { owner = "ada@test" } to server
+emit AiTimeOf { owner = "ada@test" } to this get none
+assert not none.allowed
+emit AiTimeOf { owner = "ada@test" } to this get none_2
+assert not none_2.allowed
+emit Seen to server get seen_3
+assert seen_3.asked = 1
+emit AiTimeOf { owner = "bob@test" } to this get some
+assert some.allowed
+emit AiTimeNote { owner = "ada@test", seconds = 1, began_at = null } to this
+emit AiTimeTell to this
+emit AiTimeOf { owner = "ada@test" } to this
+emit Seen to server get seen_4
+assert seen_4.asked = 3
+
+| An account that is gone is auth's last word; one forgotten is not told.
+emit AiTimeNote { owner = "gone@test", seconds = 1, began_at = null } to this
+emit AiTimeNote { owner = "bob@test", seconds = 1, began_at = null } to this
+emit AiTimeForget { owner = "bob@test" } to this get forgotten
+assert forgotten ∈ AiTimeForgotten
+emit AiTimeTell to this get told_6
+assert told_6.count = 1
+emit Find { collection = "ai_time" } to store get left
+assert left.items = []
