@@ -1,0 +1,43 @@
+| A membrane with auth behind it, for the aitime gene's fixture.
+| Test-only: `Away { away }`, `Spent { owner }`, `Seen`.
+away = false
+spent = ""
+uses = []
+declared = []
+asked = 0
+
+Away { away as now_away } =>
+    away = now_away
+    return Set
+
+Spent { owner } =>
+    spent = owner
+    return Set
+
+Seen =>
+    return Seen { uses = uses, declared = declared, asked = asked }
+
+Log { message } =>
+    return Logged
+
+Impulse { app, token, particle } =>
+    if away
+        return Unavailable { reason = "away" }
+    if particle._class = "AuthenticateApp"
+        if particle.secret = "right"
+            return AppSignedIn { token = "in" }
+        return Denied { reason = "invalid credentials" }
+    if token ≠ "in"
+        return Forbidden { reason = "not signed in" }
+    if particle._class = "DeclareFeatures"
+        declared = particle.features
+        return Features { items = [] }
+    if particle._class = "RecordUse"
+        if particle.subject = "gone@test"
+            return Rejected { reason = "no such account" }
+        uses += [{ subject = particle.subject, amount = particle.amount, key = particle.key }]
+        return UseRecorded { again = false, left = null }
+    if particle._class = "EntitlementsFor"
+        asked = asked + 1
+        return Entitlements { items = [{ name = "ai", allowed = particle.subject ≠ spent }] }
+    return Unknown

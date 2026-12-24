@@ -1,0 +1,10 @@
+{
+  "id": "euglena/aitime",
+  "title": "AI time",
+  "purpose": "Adds up how long the model worked for each person, tells auth, and says whether they have any left this month.",
+  "triggers": [
+    {
+      "kind": "manual"
+    }
+  ]
+}

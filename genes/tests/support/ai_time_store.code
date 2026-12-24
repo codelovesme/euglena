@@ -1,0 +1,19 @@
+| The two layers of `mongodb` the aitime gene uses, in memory.
+rows = []
+
+Store { key ∈ String, value ∈ Any, collection ∈ String } =>
+    kept = []
+    loop one over rows
+        if one._id ≠ key, kept += [one]
+    rows = kept + [{ _id = key, value = value }]
+    return StoreResult { key = key }
+
+Find { collection ∈ String } =>
+    return FindResult { items = rows }
+
+Delete { key ∈ String, collection ∈ String } =>
+    kept = []
+    loop one over rows
+        if one._id ≠ key, kept += [one]
+    rows = kept
+    return DeleteResult { existed = true }

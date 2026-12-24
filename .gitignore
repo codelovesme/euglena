@@ -1,2 +1,4 @@
 /target
 site/dist/
+genes/tests/support/*.so
+genes/tests/support/*.o

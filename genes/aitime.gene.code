@@ -1,0 +1,169 @@
+| How long the house's one model worked for whom: AI time, an amount a
+| person has once for every application, kept by `auth`.
+|
+| An application notes what each answer took; this gene adds it up, tells
+| auth, and says whether a person has any left. The application calls:
+|
+|   AiTimeOpen { app, secret, classes }   once at the start: the name and
+|       secret it signs in to auth with ("" is no sign-in: noted, not told),
+|       and which of its own classes spend AI time, so its door may ask
+|   AiTimeNote { owner, seconds, began_at }   after every answer: the seconds
+|       the server says it worked (`work_seconds` of `localai`), or, from one
+|       that does not say, null and when it was asked
+|   AiTimeTell                            now and then, once a minute or so
+|   AiTimeOf { owner } → AiTime { allowed }   before work nobody is at the
+|       door for (a daily run). Only auth's plain no is a no: one that does
+|       not answer takes nothing from someone who pays
+|   AiTimeForget { owner }                an account deleted
+|   AiTimeGather { seconds }              how long one person's use is gathered
+|       before it is told, when not a minute
+|
+| Written down before it is told: a restart or an auth that is away loses
+| nothing. What is gathered for one person goes as one use, under a name of
+| its own, so one told twice counts once.
+|
+| Needs two aliases, named as every held application names them: `store`
+| (mongodb; the collection is `ai_time`) and `server` (the membrane).
+
+aitime_app = ""
+aitime_secret = ""
+aitime_classes = []
+| Whether auth has heard since this start that this application spends it.
+aitime_declared = false
+| What is being gathered: { id, owner, seconds, began_at }, one a person.
+aitime_open = []
+| Whether something kept may be waiting to be told.
+aitime_waiting = true
+aitime_count = 0
+| Seconds a person's use is gathered before it is told.
+aitime_gather = 60
+| What auth said of whom: { owner, allowed, at }, and how long it holds.
+aitime_said = []
+aitime_said_lasts = 60
+
+AiTimeOpen { app ∈ String, secret ∈ Any, classes ∈ Array } =>
+    aitime_app = app
+    aitime_classes = classes
+    aitime_secret = ""
+    if secret ∈ String, aitime_secret = secret
+    aitime_declared = false
+    aitime_waiting = true
+    return AiTimeOpened
+
+AiTimeGather { seconds ∈ Number } =>
+    aitime_gather = seconds
+    return AiTimeGathers { seconds = seconds }
+
+AiTimeNote { owner ∈ Any, seconds ∈ Any, began_at ∈ Any } =>
+    if owner ∉ String or owner = ""
+        return AiTimeNoted { seconds = 0 }
+    emit Timestamp to core get now
+    took = 0
+    if began_at ∈ Number, took = now.value - began_at
+    if seconds ∈ Number, took = seconds
+    if took ≤ 0
+        return AiTimeNoted { seconds = 0 }
+    gathering = null
+    rest = []
+    loop one over aitime_open
+        if one.owner = owner, gathering = one
+        if one.owner ≠ owner, rest += [one]
+    if gathering = null
+        aitime_count = aitime_count + 1
+        at = now.value
+        gathering = { id = "$owner $at $aitime_count", owner = owner, seconds = 0, began_at = at }
+    gathering = gathering + { seconds = gathering.seconds + took }
+    aitime_open = rest + [gathering]
+    aitime_waiting = true
+    emit Store { key = gathering.id, value = gathering, collection = "ai_time" } to store get kept
+    if kept ∈ Exception
+        emit Log { source = aitime_app, level = "Error", message = "AI time could not be kept: " + kept.message } to server
+    return AiTimeNoted { seconds = took }
+
+AiTimeSignIn =>
+    if aitime_secret = ""
+        return AiTimeNoSignIn
+    emit Impulse { app = "auth", token = "service-sign-in", particle = AuthenticateApp { app_id = aitime_app, secret = aitime_secret } } to server get signed
+    if signed ∉ AppSignedIn
+        return AiTimeNoSignIn
+    return AiTimeSignedIn { token = signed.token }
+
+| Stops at the first thing auth does not answer; the next look goes on.
+AiTimeTell =>
+    if aitime_declared and not aitime_waiting
+        return AiTimeTold { count = 0 }
+    emit AiTimeSignIn to this get signed
+    if signed ∉ AiTimeSignedIn
+        return AiTimeTold { count = 0 }
+    if not aitime_declared
+        emit Impulse { app = "auth", token = signed.token, particle = DeclareFeatures { features = [{ name = "ai", shared = true, classes = aitime_classes }] } } to server get declared
+        if declared ∉ Features
+            return AiTimeTold { count = 0 }
+        aitime_declared = true
+    emit Find { collection = "ai_time", filter = {}, sort = { _id = 1 }, limit = 1000 } to store get found
+    if found ∈ Exception
+        return AiTimeTold { count = 0 }
+    emit Timestamp to core get now
+    count = 0
+    left_open = false
+    loop row over found.items
+        use = row.value
+        | Still gathered: told when it is a minute old. One that is told is
+        | closed first, so an answer arriving meanwhile starts another.
+        young = false
+        still = []
+        loop one over aitime_open
+            if one.id = use.id and now.value - one.began_at < aitime_gather, young = true
+            if one.id ≠ use.id or young, still += [one]
+        if young, left_open = true
+        if not young
+            aitime_open = still
+            emit Impulse { app = "auth", token = signed.token, particle = RecordUse { subject = use.owner, feature = "ai", amount = use.seconds, key = use.id, free = false, note = "" } } to server get told
+            | "Rejected" is auth's last word: an account that is gone.
+            if told ∉ UseRecorded and told ∉ Rejected
+                return AiTimeTold { count = count }
+            emit Delete { key = use.id, collection = "ai_time" } to store
+            count = count + 1
+            fresh = []
+            loop one over aitime_said
+                if one.owner ≠ use.owner, fresh += [one]
+            aitime_said = fresh
+    aitime_waiting = left_open or count ≥ 1000
+    return AiTimeTold { count = count }
+
+AiTimeOf { owner ∈ Any } =>
+    if owner ∉ String or owner = ""
+        return AiTime { allowed = true }
+    emit Timestamp to core get now
+    others = []
+    loop one over aitime_said
+        if now.value - one.at < aitime_said_lasts
+            if one.owner = owner
+                return AiTime { allowed = one.allowed }
+            others += [one]
+    emit AiTimeSignIn to this get signed
+    if signed ∉ AiTimeSignedIn
+        return AiTime { allowed = true }
+    emit Impulse { app = "auth", token = signed.token, particle = EntitlementsFor { subject = owner } } to server get said
+    if said ∉ Entitlements
+        return AiTime { allowed = true }
+    allowed = true
+    loop one over said.items
+        if one.name = "ai" and one.allowed = false, allowed = false
+    aitime_said = others + [{ owner = owner, allowed = allowed, at = now.value }]
+    return AiTime { allowed = allowed }
+
+AiTimeForget { owner ∈ String } =>
+    kept = []
+    loop one over aitime_open
+        if one.owner ≠ owner, kept += [one]
+    aitime_open = kept
+    emit Find { collection = "ai_time", filter = {}, sort = { _id = 1 }, limit = 10000 } to store get found
+    if found ∈ Exception
+        return found
+    loop row over found.items
+        if row.value.owner = owner
+            emit Delete { key = row.value.id, collection = "ai_time" } to store get gone
+            if gone ∈ Exception
+                return gone
+    return AiTimeForgotten
