@@ -35,8 +35,9 @@ fn every_gene_fixture_passes() {
             continue;
         }
         let out = Command::new(&code)
-            .args(["build", "--target", "shared"])
+            .arg("build")
             .arg(&path)
+            .args(["--target", "shared"])
             .arg("-o")
             .arg(path.with_extension("so"))
             .current_dir(&dir)
