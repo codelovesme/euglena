@@ -15,6 +15,8 @@
 |       door for (a daily run). Only auth's plain no is a no: one that does
 |       not answer takes nothing from someone who pays
 |   AiTimeForget { owner }                an account deleted
+|   AiTimeGather { seconds }              how long one person's use is gathered
+|       before it is told, when not a minute
 |
 | Written down before it is told: a restart or an auth that is away loses
 | nothing. What is gathered for one person goes as one use, under a name of
@@ -47,6 +49,10 @@ AiTimeOpen { app ∈ String, secret ∈ Any, classes ∈ Array } =>
     aitime_declared = false
     aitime_waiting = true
     return AiTimeOpened
+
+AiTimeGather { seconds ∈ Number } =>
+    aitime_gather = seconds
+    return AiTimeGathers { seconds = seconds }
 
 AiTimeNote { owner ∈ Any, seconds ∈ Any, began_at ∈ Any } =>
     if owner ∉ String or owner = ""

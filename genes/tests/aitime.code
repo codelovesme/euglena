@@ -33,7 +33,7 @@ emit AiTimeNote { owner = "", seconds = 4, began_at = null } to this get nobody
 assert nobody.seconds = 0
 
 | An auth that is away is told later, and once.
-aitime_gather = 0
+emit AiTimeGather { seconds = 0 } to this
 emit Away { away = true } to server
 emit AiTimeTell to this get told_3
 assert told_3.count = 0
