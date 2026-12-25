@@ -351,7 +351,7 @@ fn test_fixture_template() -> &'static str {
 link "../src/nucleus.gene.code"
 
 emit EuglenaHasBeenBorn { cell_name = "test" } to this get born
-assert born ∈ Alive
+assert born is Alive
 assert born.cell_name = "test"
 "#
 }
@@ -364,7 +364,7 @@ fn service_fixture_template() -> &'static str {
 link "../src/nucleus.gene.code"
 
 emit Ping { value = 7 } to this get answer
-assert answer ∈ Pong
+assert answer is Pong
 assert answer.value = 7
 "#
 }

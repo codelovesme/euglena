@@ -76,7 +76,7 @@ AiTimeNote { owner ∈ Any, seconds ∈ Any, began_at ∈ Any } =>
     aitime_open = rest + [gathering]
     aitime_waiting = true
     emit Store { key = gathering.id, value = gathering, collection = "ai_time" } to store get kept
-    if kept ∈ Exception
+    if kept is Exception
         emit Log { source = aitime_app, level = "Error", message = "AI time could not be kept: " + kept.message } to server
     return AiTimeNoted { seconds = took }
 
@@ -84,7 +84,7 @@ AiTimeSignIn =>
     if aitime_secret = ""
         return AiTimeNoSignIn
     emit Impulse { app = "auth", token = "service-sign-in", particle = AuthenticateApp { app_id = aitime_app, secret = aitime_secret } } to server get signed
-    if signed ∉ AppSignedIn
+    if signed is not AppSignedIn
         return AiTimeNoSignIn
     return AiTimeSignedIn { token = signed.token }
 
@@ -93,15 +93,15 @@ AiTimeTell =>
     if aitime_declared and not aitime_waiting
         return AiTimeTold { count = 0 }
     emit AiTimeSignIn to this get signed
-    if signed ∉ AiTimeSignedIn
+    if signed is not AiTimeSignedIn
         return AiTimeTold { count = 0 }
     if not aitime_declared
         emit Impulse { app = "auth", token = signed.token, particle = DeclareFeatures { features = [{ name = "ai", shared = true, classes = aitime_classes }] } } to server get declared
-        if declared ∉ Features
+        if declared is not Features
             return AiTimeTold { count = 0 }
         aitime_declared = true
     emit Find { collection = "ai_time", filter = {}, sort = { _id = 1 }, limit = 1000 } to store get found
-    if found ∈ Exception
+    if found is Exception
         return AiTimeTold { count = 0 }
     emit Timestamp to core get now
     count = 0
@@ -120,7 +120,7 @@ AiTimeTell =>
             aitime_open = still
             emit Impulse { app = "auth", token = signed.token, particle = RecordUse { subject = use.owner, feature = "ai", amount = use.seconds, key = use.id, free = false, note = "" } } to server get told
             | "Rejected" is auth's last word: an account that is gone.
-            if told ∉ UseRecorded and told ∉ Rejected
+            if told is not UseRecorded and told is not Rejected
                 return AiTimeTold { count = count }
             emit Delete { key = use.id, collection = "ai_time" } to store
             count = count + 1
@@ -142,10 +142,10 @@ AiTimeOf { owner ∈ Any } =>
                 return AiTime { allowed = one.allowed }
             others += [one]
     emit AiTimeSignIn to this get signed
-    if signed ∉ AiTimeSignedIn
+    if signed is not AiTimeSignedIn
         return AiTime { allowed = true }
     emit Impulse { app = "auth", token = signed.token, particle = EntitlementsFor { subject = owner } } to server get said
-    if said ∉ Entitlements
+    if said is not Entitlements
         return AiTime { allowed = true }
     allowed = true
     loop one over said.items
@@ -159,11 +159,11 @@ AiTimeForget { owner ∈ String } =>
         if one.owner ≠ owner, kept += [one]
     aitime_open = kept
     emit Find { collection = "ai_time", filter = {}, sort = { _id = 1 }, limit = 10000 } to store get found
-    if found ∈ Exception
+    if found is Exception
         return found
     loop row over found.items
         if row.value.owner = owner
             emit Delete { key = row.value.id, collection = "ai_time" } to store get gone
-            if gone ∈ Exception
+            if gone is Exception
                 return gone
     return AiTimeForgotten

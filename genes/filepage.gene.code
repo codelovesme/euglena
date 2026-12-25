@@ -38,7 +38,7 @@ FilePageBar { back ∈ Any, title ∈ String, under ∈ Any, acts ∈ Array } =>
 
 | "⋯": Rename, then `items` (`UiMenu`'s, the application's own), Download,
 | Open in Drive and Move to trash. An empty press leaves its line out.
-FilePageMore { file ∈ {}, open ∈ Boolean, toggle ∈ Any, items ∈ Array, rename ∈ Any, save ∈ Any, bin ∈ Any } =>
+FilePageMore { file ∈ Object, open ∈ Boolean, toggle ∈ Any, items ∈ Array, rename ∈ Any, save ∈ Any, bin ∈ Any } =>
     emit UiMenuButton { label = "More for this file", open = open, click = toggle } to this get dots
     parts ∈ Array of Any = [dots.value]
     if open

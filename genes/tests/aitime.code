@@ -70,7 +70,7 @@ assert seen_4.asked = 3
 emit AiTimeNote { owner = "gone@test", seconds = 1, began_at = null } to this
 emit AiTimeNote { owner = "bob@test", seconds = 1, began_at = null } to this
 emit AiTimeForget { owner = "bob@test" } to this get forgotten
-assert forgotten ∈ AiTimeForgotten
+assert forgotten is AiTimeForgotten
 emit AiTimeTell to this get told_6
 assert told_6.count = 1
 emit Find { collection = "ai_time" } to store get left

@@ -15,7 +15,7 @@ emit DiagramFlow { steps = [
         { label = "store", ms = 0, ok = null }
     ] } to this get d
 
-assert d ∈ Node
+assert d is Node
 assert d.value.tag = "div"
 assert d.value.attrs.class = "diagram"
 | Four boxes and three arrows between them.

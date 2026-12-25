@@ -755,7 +755,7 @@ UiFilterPill { label ∈ Any, count ∈ Any, open ∈ Any, open_label ∈ Any, c
     if open_label ∈ String and open_label ≠ "", name_attrs = name_attrs + { "aria-label" = open_label }
     name_on = {}
     if open ≠ null, name_on = { click = open }
-    parts ∈ Array of Element = [{ tag = "button", attrs = name_attrs, on = name_on, children = words }]
+    parts ∈ Array of { _class ∈ "Element" ∪ Null, … } = [{ tag = "button", attrs = name_attrs, on = name_on, children = words }]
     if clear ≠ null
         said = "Remove filter"
         if clear_label ∈ String and clear_label ≠ "", said = clear_label

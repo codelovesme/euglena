@@ -34,7 +34,7 @@
 | The record as last written, so that drawing again writes nothing.
 where_kept = ""
 
-WhereBack { app ∈ String, start ∈ {} } =>
+WhereBack { app ∈ String, start ∈ Object } =>
     emit WhereKey { app = app } to this get key
     if key.value = ""
         return WhereWas { where = start }
@@ -42,24 +42,24 @@ WhereBack { app ∈ String, start ∈ {} } =>
     if kept.value ∉ String or kept.value = ""
         return WhereWas { where = start }
     emit Parse { text = kept.value } to json get read
-    if read ∈ Exception
+    if read is Exception
         return WhereWas { where = start }
     emit WhereFrom { start = start, kept = read.value } to this get from
     return from
 
-WhereKeep { app ∈ String, where ∈ {} } =>
+WhereKeep { app ∈ String, where ∈ Object } =>
     emit WhereKey { app = app } to this get key
     if key.value = ""
         return Noted
     emit Stringify { value = where } to json get text
-    if text ∈ Exception or text.value = where_kept
+    if text is Exception or text.value = where_kept
         return Noted
     where_kept = text.value
     emit Set { key = key.value, value = text.value } to store
     return Noted
 
 | What was kept, over where the application starts.
-WhereFrom { start ∈ {}, kept ∈ Any } =>
+WhereFrom { start ∈ Object, kept ∈ Any } =>
     if kept ∉ Object
         return WhereWas { where = start }
     return WhereWas { where = start + kept }

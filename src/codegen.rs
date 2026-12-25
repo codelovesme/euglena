@@ -215,7 +215,7 @@ pub fn generate_main_code(
     // Setup particles — for each organelle carrying a `config` block, emit
     // the particle its module declares as `setup` (`Config`, `Listen`, …)
     // with the block's fields. The result is captured so a gene can check it
-    // (`_cfg_<alias> ∈ Exception`).
+    // (`_cfg_<alias> is Exception`).
     //
     // Before the gene links, not after: a gene like `src/server.gene.code`
     // runs an unbounded keep-alive `loop` at link time, and anything emitted
@@ -269,7 +269,7 @@ pub fn generate_main_code(
             "emit Config {{ file = {} }} to {env} get _env_file",
             format_config_value(&serde_json::Value::String(file.clone()))
         ));
-        lines.push("assert _env_file ∉ Exception".to_string());
+        lines.push("assert _env_file is not Exception".to_string());
     }
     for read in &reads.lines {
         lines.push(read.replace(ENV_ALIAS_SLOT, &env));
@@ -610,7 +610,7 @@ impl EnvReads {
             } else {
                 self.lines.extend([
                     format!("emit Require {{ name = \"{name}\" }} to {ENV_ALIAS_SLOT} get _env_read_{name}"),
-                    format!("assert _env_read_{name} ∉ Exception"),
+                    format!("assert _env_read_{name} is not Exception"),
                 ]);
             }
             self.lines.extend([
@@ -618,7 +618,7 @@ impl EnvReads {
                 format!("{value} = _env_read_{name}.value"),
                 // Only a value that is there and is a number becomes one.
                 format!(
-                    "if _env_number_{name} ∉ Exception and _env_number_{name}.found, {value} = _env_number_{name}.value"
+                    "if _env_number_{name} is not Exception and _env_number_{name}.found, {value} = _env_number_{name}.value"
                 ),
             ]);
         }
@@ -1441,7 +1441,7 @@ mod tests {
                 .count(),
             1
         );
-        assert!(content.contains("assert _env_read_STAGING_SECRET ∉ Exception"));
+        assert!(content.contains("assert _env_read_STAGING_SECRET is not Exception"));
         // A whole value that is one variable keeps its kind; text around
         // variables makes text; a literal stays a literal.
         assert!(content.contains(

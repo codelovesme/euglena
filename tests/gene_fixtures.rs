@@ -57,7 +57,9 @@ fn every_gene_fixture_passes() {
             continue;
         }
         let out = Command::new(&code)
-            .arg("run")
+            // Not `code run`: a fixture links the one gene it is about, and
+            // `code test` lets that gene tell handlers of the others.
+            .arg("test")
             .arg(path.file_name().unwrap())
             .current_dir(&dir)
             .output()

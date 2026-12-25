@@ -38,7 +38,7 @@ FileWordsWhen { at ∈ Any } =>
     return FileWords { value = said + clock_said }
 
 | The folder a file is in, by its path without the person's id and its name.
-FileWordsFolder { file ∈ {} } =>
+FileWordsFolder { file ∈ Object } =>
     if file.key ∉ String
         return FileWords { value = "Drive" }
     emit Split { value = file.key, separator = "/" } to strings get parts

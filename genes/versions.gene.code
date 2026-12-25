@@ -41,7 +41,7 @@
 
 | A new version of a program, active from now on; the one before it, if
 | any, stops being active. `enabled` defaults to true.
-VersionsSave { name ∈ String, source ∈ String, enabled ∈ Boolean } =>
+VersionsSave { name ∈ Any, source ∈ Any, enabled ∈ Boolean ∪ Null } =>
     if name ∉ String or name = ""
         return VersionsFailed { reason = "a stored program needs a name" }
     if source ∉ String or source = ""
@@ -49,7 +49,7 @@ VersionsSave { name ∈ String, source ∈ String, enabled ∈ Boolean } =>
     on = true
     if enabled = false, on = false
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held is not VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
     emit Timestamp to core get now
@@ -60,16 +60,16 @@ VersionsSave { name ∈ String, source ∈ String, enabled ∈ Boolean } =>
         kept += [one + { active = false }]
     kept += [{ name = name, version = next, source = source, created_at = now.value, active = true, enabled = on, broken = "" }]
     emit VersionsWrite { name = name, versions = kept } to this get wrote
-    if wrote ∉ VersionsWritten
+    if wrote is not VersionsWritten
         emit VersionsCouldNot { doing = "kept", name = name, answer = wrote } to this get failed
         return failed
     return VersionsSaved { name = name, version = next, created_at = now.value }
 
 | An old version again, as a new active version with that version's
 | source. Restoring a deleted program brings it back, switched on.
-VersionsRestore { name ∈ String, version ∈ Number } =>
+VersionsRestore { name ∈ Any, version ∈ Number } =>
     emit VersionsOne { name = name, version = version } to this get one
-    if one ∉ VersionsFound
+    if one is not VersionsFound
         return one
     emit VersionsSave { name = name, source = one.record.source, enabled = true } to this get saved
     return saved
@@ -81,7 +81,7 @@ VersionsRestore { name ∈ String, version ∈ Number } =>
 | Every version of a program, oldest first.
 VersionsOf { name ∈ String } =>
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held is not VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
     return VersionsList { name = name, items = held.versions }
@@ -89,7 +89,7 @@ VersionsOf { name ∈ String } =>
 | One version of a program, by number.
 VersionsOne { name ∈ String, version ∈ Number } =>
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held is not VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
     loop one over held.versions
@@ -100,7 +100,7 @@ VersionsOne { name ∈ String, version ∈ Number } =>
 | The active version among a program's versions, or null when there is
 | none (never saved, or deleted). Asks nothing: an application that read
 | many programs at once finds each one's active version with this.
-VersionsActiveOf { versions ∈ Array of Any } =>
+VersionsActiveOf { versions ∈ Any } =>
     if versions ∉ Array
         return VersionsCurrent { record = null }
     loop one over versions
@@ -125,9 +125,9 @@ VersionsDelete { name ∈ String } =>
 
 | One version active again, without a new one: `version`, or the newest
 | when it is 0.
-VersionsActivate { name ∈ String, version ∈ Number } =>
+VersionsActivate { name ∈ String, version ∈ Any } =>
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held is not VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
     wanted = 0
@@ -149,7 +149,7 @@ VersionsActivate { name ∈ String, version ∈ Number } =>
 | `VersionsActivated { name, active, was }`.
 VersionsMakeActive { name ∈ String, version ∈ Number } =>
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held is not VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
     was = 0
@@ -159,16 +159,16 @@ VersionsMakeActive { name ∈ String, version ∈ Number } =>
         kept += [one + { active = one.version = version }]
     if was ≠ version
         emit VersionsWrite { name = name, versions = kept } to this get wrote
-        if wrote ∉ VersionsWritten
+        if wrote is not VersionsWritten
             emit VersionsCouldNot { doing = "kept", name = name, answer = wrote } to this get failed
             return failed
     return VersionsActivated { name = name, active = version, was = was }
 
 | Set `enabled` and/or `broken` on the active version; a field left out is
 | left as it is. `VersionsMissing` when no version is active.
-VersionsMark { name ∈ String, enabled ∈ Boolean, broken ∈ String } =>
+VersionsMark { name ∈ String, enabled ∈ Boolean ∪ Null, broken ∈ String ∪ Null } =>
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held is not VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
     marked = null
@@ -185,7 +185,7 @@ VersionsMark { name ∈ String, enabled ∈ Boolean, broken ∈ String } =>
     if marked = null
         return VersionsMissing { name = name, version = 0 }
     emit VersionsWrite { name = name, versions = kept } to this get wrote
-    if wrote ∉ VersionsWritten
+    if wrote is not VersionsWritten
         emit VersionsCouldNot { doing = "kept", name = name, answer = wrote } to this get failed
         return failed
     return VersionsMarked { record = marked }
@@ -193,5 +193,5 @@ VersionsMark { name ∈ String, enabled ∈ Boolean, broken ∈ String } =>
 | The one failure answer: the application's own reason when it gave one.
 VersionsCouldNot { doing ∈ String, name ∈ String, answer ∈ Any } =>
     reason = "the versions of '$name' could not be $doing"
-    if answer ∈ VersionsFailed and answer.reason ∈ String, reason = answer.reason
+    if answer is VersionsFailed and answer.reason ∈ String, reason = answer.reason
     return VersionsFailed { reason = reason }

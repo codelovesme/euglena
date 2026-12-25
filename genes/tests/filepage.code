@@ -39,6 +39,6 @@ assert lines[5] = null
 emit FilePageRename { name = "Rent.pdf", change = "Typed", cancel = "Stop", save = "Save" } to this get rename
 assert rename.value.attrs.class = "ui-overlay ui-sheet-overlay file-page-sheet file-page-rename"
 emit FilePageBin { title = "Move this PDF to the trash?", uses = [{ app = "todo", ref = "t1", label = "Pay" }], yes = "Yes", no = "No" } to this get popup
-assert popup ∈ Node
+assert popup is Node
 emit FilePageStyles to this get rules
 assert rules.value[".file-page"].position = "fixed"
