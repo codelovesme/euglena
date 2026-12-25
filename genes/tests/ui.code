@@ -140,6 +140,26 @@ emit UiWideAction { icon = "check", label = "Send it", click = "SendIt" } to thi
 assert wide.value.attrs.class = "ui-wide"
 assert wide.value.children[1].children = ["Send it"]
 
+| ── A page's bar and its facts ─────────────────────────
+
+emit UiPageBar { back = "Services", click = { _class = "GoTo", path = "/" }, title = "Weather", more = null } to this get page_bar
+assert page_bar.value.attrs.class = "ui-page-bar"
+assert page_bar.value.children[0].children = ["‹ Services"]
+assert page_bar.value.children[0].on.click = { _class = "GoTo", path = "/" }
+assert page_bar.value.children[1].tag = "h1"
+assert page_bar.value.children[1].children = ["Weather"]
+assert page_bar.value.children[2] = null
+| One thing at its end, or a button and the menu under it.
+emit UiPageBar { back = "Services", click = "Back", title = "Weather", more = wide.value } to this get bar_one
+assert bar_one.value.children[2].attrs.class = "ui-page-more"
+assert bar_one.value.children[2].children = [wide.value]
+emit UiPageBar { back = "Services", click = "Back", title = "Weather", more = [wide.value, wide.value] } to this get bar_two
+assert bar_two.value.children[2].children[1] = wide.value
+emit UiFacts { rows = [{ name = "Provider", value = "acme" }, { name = "Protocol", value = "OpenAPI" }] } to this get page_facts
+assert page_facts.value.tag = "dl"
+assert page_facts.value.children[1].children[0].children = ["Protocol"]
+assert page_facts.value.children[1].children[1].children = ["OpenAPI"]
+
 | ── Dialogs ────────────────────────────────────────────
 
 emit UiDialog { title = "Edit task", body = ["the form"], foot = [del.value], close = "CloseEditor" } to this get dialog
@@ -214,7 +234,7 @@ assert light.value[".ui-button.primary"].background = "#f6f8fa"
 assert light.value[".ui-chip.picked"].background = "#d0d7de"
 assert light.value[".ui-card"].background = "#f6f8fa"
 | Every class a component draws has its rule.
-loop name over [".ui-button", ".ui-icon-button", ".ui-tabs", ".ui-tab", ".ui-tabbar", ".ui-tabbar-tab", ".ui-tabbar-dot", ".ui-chips", ".ui-chip", ".ui-field", ".ui-field-label", ".ui-card", ".ui-section-head", ".ui-status-line", ".ui-dot", ".ui-empty", ".ui-overlay", ".ui-scrim", ".ui-dialog", ".ui-choices", ".ui-choice", ".ui-choice-round", ".ui-choice-tick", ".ui-wide", ".ui-dialog-foot", ".ui-divider", ".ui-bar", ".ui-bar-fill", ".ui-spark", ".ui-spark-chart", ".ui-page", ".ui-icon"]
+loop name over [".ui-button", ".ui-icon-button", ".ui-tabs", ".ui-tab", ".ui-tabbar", ".ui-tabbar-tab", ".ui-tabbar-dot", ".ui-chips", ".ui-chip", ".ui-field", ".ui-field-label", ".ui-card", ".ui-section-head", ".ui-status-line", ".ui-dot", ".ui-empty", ".ui-overlay", ".ui-scrim", ".ui-dialog", ".ui-choices", ".ui-choice", ".ui-choice-round", ".ui-choice-tick", ".ui-wide", ".ui-page-bar", ".ui-page-back", ".ui-facts", ".ui-dialog-foot", ".ui-divider", ".ui-bar", ".ui-bar-fill", ".ui-spark", ".ui-spark-chart", ".ui-page", ".ui-icon"]
     assert light.value[name] ∈ Object
 
 | ── From To Do (tickets 350, 353–355) ──────────────────
@@ -351,6 +371,11 @@ assert folder_card.value.children[0].children[0].tag = "svg"
 assert folder_card.value.children[1].children[0].children = ["Belgeler"]
 assert folder_card.value.children[1].children[1].children = ["3 files"]
 assert folder_card.value.children[2].children = ["›"]
+| An icon by its name; any other word stays the word.
+emit UiItemCard { lead = "folder", title = "Belgeler", meta = null, stripe = null, trail = null, click = null } to this get named_card
+assert named_card.value.children[0].children = [folder_icon.value]
+emit UiItemCard { lead = "▶", title = "Play", meta = null, stripe = null, trail = null, click = null } to this get worded_card
+assert worded_card.value.children[0].children = ["▶"]
 emit UiItemCard { lead = null, title = "Buy milk", meta = ["High", " · 2 days late"], stripe = "warn", trail = null, click = null } to this get task_card
 assert task_card.value.tag = "div"
 assert task_card.value.attrs.class = "ui-item stripe-warn"

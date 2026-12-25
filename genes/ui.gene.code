@@ -57,6 +57,9 @@
 |   where the door would be, as a `UiChoices` card set with one tap that
 |   saves itself. The rule is the same at every depth — a page may hold
 |   doors and open choices side by side. A choice never waits in a popup.
+| - **A page opened from another** starts with a `UiPageBar`: "‹ " and
+|   where it came from, its name, and its "⋯" at the right. What there is to
+|   know about it is a `UiFacts`.
 | - **Not a copy of iOS** (the owner, 2026-12-19): no joined bar of
 |   segments, no one box of rows with lines between, no question with a
 |   separate Cancel card. Cards apart, round icons with their word.
@@ -163,6 +166,11 @@ UiIcon { name ∈ Any } =>
         home = "M4 11 12 4l8 7v9h-5v-6H9v6H4v-9Z"
         help = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Zm-2.5-11.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"
         out = "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"
+        chip = "M7 7h10v10H7V7Zm3-4v4m4-4v4m-4 10v4m4-4v4M3 10h4m-4 4h4m10-4h4m-4 4h4"
+        server = "M4 5h16v6H4V5Zm0 8h16v6H4v-6ZM7.500 8h.01M7.500 16h.01"
+        flow = "M6 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm12 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM8 6h6a4 4 0 0 1 4 4v6"
+        play = "M8 5v14l11-7L8 5Z"
+        scale = "M12 4v16M7 20h10M5 8h14M5 8l-2.500 6h5L5 8Zm14 0-2.500 6h5L19 8Z"
     }
     d = paths[name]
     if d ∉ String
@@ -778,6 +786,29 @@ UiPageHead { title ∈ Any, note ∈ Any, action ∈ Any } =>
 
 | ── Screens (2026-11-27) ───────────────────────────────
 
+| A page's bar: "‹ " and the place it was opened from, its own name, and at
+| the right what can be done to it (`more`: a `UiMenuButton` with its
+| `UiMenu`, or an icon button; null for nothing). It stays in sight while
+| the page scrolls. For every page opened from another one, so that no
+| application draws its own; a place in a tree is a `UiPathLine`.
+UiPageBar { back ∈ Any, click ∈ Any, title ∈ Any, more ∈ Any } =>
+    on = {}
+    if click ≠ null, on = { click = click }
+    parts = [{ tag = "button", attrs = { class = "ui-page-back", type = "button" }, on = on, children = ["‹ " + back] }, { tag = "h1", attrs = { class = "ui-page-name" }, children = [title] }]
+    if more ≠ null
+        acts = [more]
+        if more ∈ Array, acts = more
+        parts += [{ tag = "span", attrs = { class = "ui-page-more" }, children = acts }]
+    return Node { value = { tag = "div", attrs = { class = "ui-page-bar" }, children = parts } }
+
+| What there is to know about a thing, a line each: `rows` [{ name, value }],
+| `value` words or an element. Read, never tapped.
+UiFacts { rows ∈ Array } =>
+    lines = []
+    loop row over rows
+        lines += [{ tag = "div", attrs = { class = "ui-fact" }, children = [{ tag = "dt", children = [row.name] }, { tag = "dd", children = [row.value] }] }]
+    return Node { value = { tag = "dl", attrs = { class = "ui-facts" }, children = lines } }
+
 | A list's page: To Do's reading width (40 rem), the gutter, the room a
 | phone's home bar needs, and room at the end for the "+" if there is one.
 UiPageNarrow { children ∈ Array } =>
@@ -788,7 +819,8 @@ UiPageNarrow { children ∈ Array } =>
 UiToolbar { children ∈ Array } =>
     return Node { value = { tag = "div", attrs = { class = "ui-toolbar" }, children = children } }
 
-| A row of a list, To Do's card: a lead (an icon or a picture, or null),
+| A row of a list, To Do's card: a lead (a `UiIcon`'s name, an element such
+| as a picture, any other word as it is, or null),
 | the title on one line, a muted meta line under it (a string, or a list
 | of strings and small elements), and a trail ("›" for a place to go
 | into, or null). `stripe` ("accent", "health", "warn", "danger" or null)
@@ -797,7 +829,11 @@ UiItemCard { lead ∈ Any, title ∈ Any, meta ∈ Any, stripe ∈ Any, trail �
     class = "ui-item"
     if stripe ∈ String and stripe ≠ "", class = "ui-item stripe-" + stripe
     parts = []
-    if lead ≠ null, parts += [{ tag = "span", attrs = { class = "ui-item-lead", "aria-hidden" = "true" }, children = [lead] }]
+    shown = lead
+    if lead ∈ String
+        emit UiIcon { name = lead } to this get drawn
+        if drawn.value.tag = "svg", shown = drawn.value
+    if lead ≠ null, parts += [{ tag = "span", attrs = { class = "ui-item-lead", "aria-hidden" = "true" }, children = [shown] }]
     words = [{ tag = "span", attrs = { class = "ui-item-title" }, children = [title] }]
     if meta ∈ String and meta ≠ "", words += [{ tag = "span", attrs = { class = "ui-item-meta" }, children = [meta] }]
     if meta ∈ Array and meta ≠ [], words += [{ tag = "span", attrs = { class = "ui-item-meta" }, children = meta }]
@@ -1167,6 +1203,16 @@ UiBaseStyles =>
             ".ui-avatar" = { display = "grid", "place-items" = "center", width = "1.9rem", height = "1.9rem", "flex-shrink" = "0", "border-radius" = "50%", overflow = "hidden", color = "#ffffff", background = c.accent, "font-size" = ".95rem", "font-weight" = "650", "line-height" = "1" }
             ".ui-avatar.large" = { width = "2.5rem", height = "2.5rem", "font-size" = "1.1rem" }
             ".ui-avatar img" = { width = "100%", height = "100%", "object-fit" = "cover", display = "block" }
+            ".ui-page-bar" = { position = "sticky", top = "0", "z-index" = "5", display = "flex", "align-items" = "center", gap = ".75rem", "min-height" = "3.2rem", margin = "0 0 .9rem", padding = ".35rem 0", "box-sizing" = "border-box", background = c.bg, "border-bottom" = "1px solid " + c.line }
+            ".ui-page-back" = { "max-width" = "45%", padding = "0", border = "0", background = "transparent", color = c.muted, font = "inherit", "font-weight" = "600", "min-height" = m.tap, overflow = "hidden", "text-overflow" = "ellipsis", "white-space" = "nowrap", "flex-shrink" = "0", cursor = "pointer", "touch-action" = "manipulation" }
+            ".ui-page-back:hover" = { color = c.fg }
+            ".ui-page-back:focus-visible" = { outline = focus, "outline-offset" = "2px" }
+            ".ui-page-name" = { margin = "0", flex = "1 1 auto", "min-width" = "0", "font-size" = "1.1rem", "line-height" = "1.3", overflow = "hidden", "text-overflow" = "ellipsis", "white-space" = "nowrap" }
+            ".ui-page-more" = { position = "relative", display = "inline-flex", "align-items" = "center", "flex-shrink" = "0" }
+            ".ui-facts" = { margin = "0" }
+            ".ui-fact" = { display = "flex", "justify-content" = "space-between", gap = "1rem", padding = ".35rem 0" }
+            ".ui-fact dt" = { color = c.muted, "flex-shrink" = "0" }
+            ".ui-fact dd" = { margin = "0", "text-align" = "right", "min-width" = "0", "overflow-wrap" = "anywhere" }
             ".ui-page-head" = { display = "flex", "flex-direction" = "column", gap = ".2rem", margin = "0 0 " + m.space_m }
             ".ui-page-head-row" = { display = "flex", "align-items" = "center", "justify-content" = "space-between", gap = m.space_s }
             ".ui-page-title" = { margin = "0", "font-size" = "1.4rem", "line-height" = "1.25", "overflow-wrap" = "anywhere" }
@@ -1178,7 +1224,7 @@ UiBaseStyles =>
             ".ui-toolbar" = { display = "flex", gap = ".5rem", "align-items" = "center", margin = "0 0 .5rem" }
             ".ui-toolbar .ui-search" = { flex = "1 1 auto", "min-width" = "0" }
             ".ui-search .ui-icon" = { flex = "0 0 auto" }
-            ".ui-item" = { display = "flex", "align-items" = "center", gap = ".85rem", width = "100%", "min-height" = "3.7rem", margin = "0 0 .55rem", padding = ".55rem .8rem", "box-sizing" = "border-box", font = "inherit", "text-align" = "left", color = c.fg, background = c.panel, border = "1px solid " + c.line, "border-radius" = ".5rem" }
+            ".ui-item" = { display = "flex", "align-items" = "center", gap = ".85rem", width = "100%", "min-height" = "3.7rem", margin = "0 0 .55rem", padding = ".55rem .8rem", "box-sizing" = "border-box", font = "inherit", "text-align" = "left", "text-decoration" = "none", color = c.fg, background = c.panel, border = "1px solid " + c.line, "border-radius" = ".5rem" }
             "button.ui-item" = { cursor = "pointer" }
             "button.ui-item:hover" = { "border-color" = c.accent }
             "button.ui-item:focus-visible, .ui-fab:focus-visible, .ui-dial-item:focus-visible, .ui-path-crumb:focus-visible" = { outline = focus, "outline-offset" = "2px" }
