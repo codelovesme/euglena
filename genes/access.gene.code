@@ -56,7 +56,7 @@ AccessRequest { app ∈ String, classes ∈ Array, token ∈ String } =>
         return AccessRequested { particle = Open { particle = asked } }
     return AccessRequested { particle = Impulse { token = token, particle = asked } }
 
-AccessAnswer { app ∈ Any, items ∈ Any } =>
+AccessAnswer { app ∈ Any, items ∈ Any, … } =>
     if app ≠ access_app
         return AccessNoted
     if items ∉ Array

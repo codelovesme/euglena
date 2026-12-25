@@ -3,7 +3,7 @@
 | to receive it. No request_id bookkeeping — the module remembers who to
 | answer.
 
-Request { method, path } =>
+Request { method, path, … } =>
     if path = "/health"
         return Response { status = 200, body = "ok" }
     return Response { status = 404, body = "not found" }
