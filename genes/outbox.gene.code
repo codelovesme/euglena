@@ -67,8 +67,8 @@ outbox_key = ""
 
 | Open the line under a key: read back what an earlier session left, and
 | start sending it. Called once the application knows who the reader is.
-OutboxOpen { key } =>
-    if key ∉ String or key = ""
+OutboxOpen { key ∈ String ∪ Null } =>
+    if key = null or key = ""
         return Noted
     outbox_key = "outbox:" + key
     emit Get { key = outbox_key } to store get kept
@@ -84,7 +84,7 @@ OutboxOpen { key } =>
     return Noted
 
 | A change to be told. Joins the line and goes when its turn comes.
-OutboxPost { item } =>
+OutboxPost { item ∈ Any } =>
     outbox_state = "saving"
     outbox_items += [item]
     emit OutboxKeep to this
@@ -116,7 +116,7 @@ OutboxFlush =>
 | What became of the one on its way
 | ---------------------------------------------------------------------------
 
-OutboxDelivered { id } =>
+OutboxDelivered { id ∈ Any } =>
     if id ∉ Number or id ≠ outbox_flight
         return Handled { mine = false, more = false }
     emit OutboxDone to this get rest
@@ -128,7 +128,7 @@ OutboxDelivered { id } =>
     emit OutboxChanged to this
     return Handled { mine = true, more = false }
 
-OutboxRejected { id } =>
+OutboxRejected { id ∈ Any } =>
     if id ∉ Number or id ≠ outbox_flight
         return Handled { mine = false, more = false }
     emit OutboxDone to this get rest
@@ -137,7 +137,7 @@ OutboxRejected { id } =>
     emit OutboxChanged to this
     return Handled { mine = true, more = rest.more }
 
-OutboxUndelivered { id } =>
+OutboxUndelivered { id ∈ Any } =>
     if id ∉ Number or id ≠ outbox_flight
         return Handled { mine = false, more = false }
     outbox_flight = 0

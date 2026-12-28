@@ -42,7 +42,7 @@ WhereBack { app ∈ String, start ∈ Object } =>
     if kept.value ∉ String or kept.value = ""
         return WhereWas { where = start }
     emit Parse { text = kept.value } to json get read
-    if read is Exception
+    if read ∈ Exception
         return WhereWas { where = start }
     emit WhereFrom { start = start, kept = read.value } to this get from
     return from
@@ -52,7 +52,7 @@ WhereKeep { app ∈ String, where ∈ Object } =>
     if key.value = ""
         return Noted
     emit Stringify { value = where } to json get text
-    if text is Exception or text.value = where_kept
+    if text ∈ Exception or text.value = where_kept
         return Noted
     where_kept = text.value
     emit Set { key = key.value, value = text.value } to store

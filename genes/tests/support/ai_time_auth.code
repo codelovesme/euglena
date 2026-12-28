@@ -2,25 +2,25 @@
 | Test-only: `Away { away }`, `Spent { owner }`, `Seen`.
 away = false
 spent = ""
-uses = []
-declared = []
+uses ∈ Array of { subject ∈ String, amount ∈ Number, key ∈ String, … } = []
+declared ∈ Array of { name ∈ String, shared ∈ Boolean, classes ∈ Array, … } = []
 asked = 0
 
-Away { away as now_away } =>
+Away { away ∈ Boolean as now_away } =>
     away = now_away
     return Set
 
-Spent { owner } =>
+Spent { owner ∈ String } =>
     spent = owner
     return Set
 
 Seen =>
     return Seen { uses = uses, declared = declared, asked = asked }
 
-Log { message } =>
+Log { message ∈ Any, … } =>
     return Logged
 
-Impulse { app, token, particle } =>
+Impulse { app ∈ Any, token ∈ Any, particle ∈ Particle, … } =>
     if away
         return Unavailable { reason = "away" }
     if particle._class = "AuthenticateApp"

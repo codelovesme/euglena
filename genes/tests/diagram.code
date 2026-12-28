@@ -5,38 +5,40 @@
 
 link "../diagram.gene.code"
 
+type Holder = { children ∈ Array, … }
+
 Palette =>
     return Colours { bg = "#fff", panel = "#eee", line = "#ccc", fg = "#000", muted = "#666", health = "#0a0", health_soft = "#efe", danger = "#a00", danger_soft = "#fee" }
 
 emit DiagramFlow { steps = [
-        { label = "fetch", ms = 4000, ok = true, count = 90 }
-        { label = "filter", ms = 20, ok = true, count = 26 }
-        { label = "value", ms = 65000, ok = false, note = "the model did not answer" }
-        { label = "store", ms = 0, ok = null }
-    ] } to this get d
+    { label = "fetch", ms = 4000, ok = true, count = 90 }
+    { label = "filter", ms = 20, ok = true, count = 26 }
+    { label = "value", ms = 65000, ok = false, note = "the model did not answer" }
+    { label = "store", ms = 0, ok = null }
+] } to this get d
 
-assert d is Node
+assert d ∈ Node
 assert d.value.tag = "div"
 assert d.value.attrs.class = "diagram"
 | Four boxes and three arrows between them.
 assert d.value.children[6] ≠ null
 assert d.value.children[7] = null
 first = d.value.children[0]
-assert first.attrs.class = "diagram-box ok"
-assert first.children[0].children[0] = "fetch"
-assert first.children[1].children[0] = "4 s"
-assert first.children[2].children[0] = "90"
-assert d.value.children[1].attrs.class = "diagram-arrow"
+assert (first.attrs as Object).class = "diagram-box ok"
+assert (first.children[0] as Holder).children[0] = "fetch"
+assert (first.children[1] as Holder).children[0] = "4 s"
+assert (first.children[2] as Holder).children[0] = "90"
+assert (d.value.children[1].attrs as Object).class = "diagram-arrow"
 third = d.value.children[4]
-assert third.attrs.class = "diagram-box bad"
-assert third.attrs.title = "the model did not answer"
-assert third.children[1].children[0] = "1 min"
+assert (third.attrs as Object).class = "diagram-box bad"
+assert (third.attrs as Object).title = "the model did not answer"
+assert (third.children[1] as Holder).children[0] = "1 min"
 | The longest step is the widest; the shortest is at the floor.
-assert third.attrs.style = "flex-basis: 18rem"
-assert first.attrs.style ≠ "flex-basis: 18rem"
+assert (third.attrs as Object).style = "flex-basis: 18rem"
+assert (first.attrs as Object).style ≠ "flex-basis: 18rem"
 last = d.value.children[6]
-assert last.attrs.class = "diagram-box idle"
-assert last.attrs.style = "flex-basis: 4.5rem"
-assert last.children[1].children[0] = "0 ms"
+assert (last.attrs as Object).class = "diagram-box idle"
+assert (last.attrs as Object).style = "flex-basis: 4.5rem"
+assert (last.children[1] as Holder).children[0] = "0 ms"
 | Styles come with the node, for the application's Render.
 assert d.styles[".diagram-box.ok"]["border-color"] = "#0a0"

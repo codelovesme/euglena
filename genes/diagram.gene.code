@@ -25,13 +25,15 @@
 | The flow
 | ---------------------------------------------------------------------------
 
-DiagramFlow { steps } =>
+type DiagramStep = { label ∈ Any, ms ∈ Any, ok ∈ Any, note ∈ Any, count ∈ Any, … }
+
+DiagramFlow { steps ∈ Array of DiagramStep ∪ Null } =>
     emit Palette to this get c
     | The longest step sets the scale; the rest are its fractions, with a
     | floor so a two-millisecond step is still a box a finger can find.
     longest = 0
     total = 0
-    if steps ∈ Array
+    if steps ≠ null
         loop step over steps
             if step.ms ∈ Number
                 total = total + step.ms
@@ -40,11 +42,11 @@ DiagramFlow { steps } =>
 
     | An arrow holds text, a box holds lines: the two kinds of children meet here.
     boxes ∈ Array of { children ∈ Array of (String ∪ Object), … } = []
-    if steps ∈ Array
+    if steps ≠ null
         loop i, step over steps
             if i > 0
                 boxes += [{ tag = "span", attrs = { class = "diagram-arrow", "aria-hidden" = "true" }, children = ["→"] }]
-            emit DiagramBox { step = step, longest = longest, colours = c } to this get box
+            emit DiagramBox { step = step, longest = longest } to this get box
             boxes += [box.value]
 
     emit DiagramSaid { ms = total } to this get took
@@ -69,7 +71,7 @@ DiagramFlow { steps } =>
 
 | One box. The width grows with the step's share of the longest one, from
 | the floor a label needs up to about four labels wide.
-DiagramBox { step, longest, colours } =>
+DiagramBox { step ∈ DiagramStep, longest ∈ Number } =>
     klass = "diagram-box idle"
     if step.ok = true, klass = "diagram-box ok"
     if step.ok = false, klass = "diagram-box bad"
@@ -93,9 +95,7 @@ DiagramBox { step, longest, colours } =>
 | A duration a person would say: milliseconds under a second, seconds to a
 | minute, then minutes — whole numbers, since the language divides into
 | fractions and a box is no place for them.
-DiagramSaid { ms } =>
-    if ms ∉ Number
-        return Said { text = "" }
+DiagramSaid { ms ∈ Number } =>
     if ms < 1000
         return Said { text = "$ms ms" }
     emit DiagramWhole { value = ms, by = 1000 } to this get s
@@ -106,7 +106,7 @@ DiagramSaid { ms } =>
 
 | The whole number of `by`s in `value`, by counting — no floor in the
 | language, and division answers a fraction.
-DiagramWhole { value, by } =>
+DiagramWhole { value ∈ Number, by ∈ Number } =>
     n = 0
     loop
         if (n + 1) * by > value, break

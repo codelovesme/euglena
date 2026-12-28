@@ -44,8 +44,10 @@
 | begins with `Access` because a gene's handlers join the program-wide
 | table. No aliases needed.
 
+type AccessItem = { class ∈ String, answer ∈ String, … }
+
 access_app = ""
-access_items = []
+access_items ∈ Array of AccessItem = []
 
 | What goes to auth: through its open door for a visitor, with the token
 | for a reader who is signed in. The application sends it.
@@ -56,10 +58,10 @@ AccessRequest { app ∈ String, classes ∈ Array, token ∈ String } =>
         return AccessRequested { particle = Open { particle = asked } }
     return AccessRequested { particle = Impulse { token = token, particle = asked } }
 
-AccessAnswer { app ∈ Any, items ∈ Any, … } =>
+AccessAnswer { app ∈ Any, items ∈ Array of AccessItem ∪ Null, … } =>
     if app ≠ access_app
         return AccessNoted
-    if items ∉ Array
+    if items = null
         return AccessNoted
     access_items = items
     emit AccessChanged to this

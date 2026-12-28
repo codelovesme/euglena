@@ -5,6 +5,10 @@
 
 link "../ui.gene.code"
 
+type Styled = { attrs ∈ Object, … }
+type Holder = { children ∈ Array, … }
+type Pressed = { on ∈ Object, … }
+
 theme = "dark"
 
 Palette =>
@@ -91,7 +95,7 @@ assert field.value.tag = "label"
 assert field.value.children[0] = { tag = "span", attrs = { class = "ui-field-label" }, children = ["Title"] }
 assert field.value.children[1] = input.value
 | An empty hint is left out; the error is said.
-assert field.value.children[2].attrs = { class = "ui-field-error", role = "alert" }
+assert (field.value.children[2] as Styled).attrs = { class = "ui-field-error", role = "alert" }
 assert field.value.children[3] = null
 
 | ── Surfaces ───────────────────────────────────────────
@@ -113,12 +117,12 @@ assert bare.value.children[1] = null
 
 emit UiStatusLine { text = "The house, as of now.", state = "ok", action = null } to this get status
 assert status.value.attrs.role = "status"
-assert status.value.children[0].attrs.class = "ui-dot ok"
-assert status.value.children[1].children = ["The house, as of now."]
+assert (status.value.children[0] as Styled).attrs.class = "ui-dot ok"
+assert (status.value.children[1] as Holder).children = ["The house, as of now."]
 
 emit UiEmptyState { title = "Nothing to do", text = "Add a task with +.", action = null } to this get empty
 assert empty.value.attrs.class = "ui-empty"
-assert empty.value.children[1].children = ["Add a task with +."]
+assert (empty.value.children[1] as Holder).children = ["Add a task with +."]
 
 | ── Choices ────────────────────────────────────────────
 
@@ -195,8 +199,8 @@ assert popup.children[2] = null
 emit UiConfirmPopup { title = "Move “tram.jpg” to the trash?", subject = null, note = "It stops showing where it is used:", yes = "Move to trash", yes_click = "BinAnyway", no = "KeepIt", refs = [{ label = "Keepsake: The last tram", note = "a memory" }] } to this get ask_refs
 refs = ask_refs.value.children[1].children[1].children[0].children[2]
 assert refs.attrs.class = "ui-ask-refs"
-assert refs.children[0].children[0].children = ["Keepsake: The last tram"]
-assert refs.children[0].children[1].children = ["a memory"]
+assert ((refs.children[0] as Holder).children[0] as Holder).children = ["Keepsake: The last tram"]
+assert ((refs.children[0] as Holder).children[1] as Holder).children = ["a memory"]
 
 | ── Numbers drawn ──────────────────────────────────────
 
@@ -209,9 +213,9 @@ emit UiSparkline { values = [20, null, 100], low = 20, high = 100, limit = 60, l
 assert line.value.children[0].children = ["Temperature"]
 chart = line.value.children[1]
 assert chart.tag = "svg"
-assert chart.children[0].attrs.y1 = "30"
-assert chart.children[1].attrs.points = "0,60 300,0"
-assert line.value.children[2].children[1].children = ["now"]
+assert (chart.children[0] as Styled).attrs.y1 = "30"
+assert (chart.children[1] as Styled).attrs.points = "0,60 300,0"
+assert (line.value.children[2].children[1] as Holder).children = ["now"]
 emit UiSparkline { values = [5], low = 0, high = 10, limit = null, label = null, start = null, finish = null } to this get short
 assert short.value.children[0].children = ["Not enough readings yet"]
 
@@ -259,18 +263,18 @@ emit UiMenu { label = "This task", items = [{ label = "Duplicate", click = "Dup"
 assert menu.value[0].on.click = "CloseMenu"
 assert menu.value[1].attrs.class = "ui-menu above start"
 assert menu.value[1].attrs.role = "menu"
-assert menu.value[1].children[0].attrs.class = "ui-menu-item"
-assert menu.value[1].children[1].attrs.class = "ui-menu-item danger"
-assert menu.value[1].children[1].children[0].tag = "svg"
-assert menu.value[1].children[1].on.click = { _class = "AskDelete", id = 7 }
+assert (menu.value[1].children[0] as Styled).attrs.class = "ui-menu-item"
+assert (menu.value[1].children[1] as Styled).attrs.class = "ui-menu-item danger"
+assert ((menu.value[1].children[1] as Holder).children[0] as Object).tag = "svg"
+assert (menu.value[1].children[1] as Pressed).on.click = { _class = "AskDelete", id = 7 }
 | One that leads to another application is a link.
 emit UiMenu { label = "This file", items = [{ label = "Open in Drive", click = null, href = "/drive/files/f1", danger = false, icon = "folder" }], close = "CloseMenu", place = "below-end" } to this get leads
-assert leads.value[1].children[0].tag = "a"
-assert leads.value[1].children[0].attrs.href = "/drive/files/f1"
+assert (leads.value[1].children[0] as Object).tag = "a"
+assert (leads.value[1].children[0] as Styled).attrs.href = "/drive/files/f1"
 
 emit UiAddButton { label = "Photo", icon = "camera", click = "AttachPhoto" } to this get add_photo
 assert add_photo.value.attrs.class = "ui-add"
-assert add_photo.value.children[0].tag = "svg"
+assert (add_photo.value.children[0] as Object).tag = "svg"
 assert add_photo.value.children[1] = "Photo"
 emit UiAddButton { label = "+ Add tag", icon = null, click = "AddTag" } to this get add_tag
 assert add_tag.value.children = ["+ Add tag"]
@@ -295,7 +299,7 @@ assert sheet.value.children[1].children[3].children = ["done"]
 emit UiListRow { lead = null, text = "Export bank statements", note = "", trail = "1", click = { _class = "Open", id = 1 } } to this get row
 assert row.value.tag = "button"
 assert row.value.attrs.class = "ui-row pressable"
-assert row.value.children[0].children[0].children = ["Export bank statements"]
+assert (row.value.children[0].children[0] as Holder).children = ["Export bank statements"]
 assert row.value.children[1].children = ["1"]
 emit UiListAdd { label = "Add a subtask", click = "AddStep" } to this get add_row
 assert add_row.value.attrs.class = "ui-row ui-row-add"
@@ -312,10 +316,10 @@ assert bare_pill.value.children = [{ tag = "span", attrs = { class = "ui-pill-na
 emit UiFilterPill { label = "Life", count = 4, open = "OpenCategories", open_label = "Change category", clear = "ClearCategory", clear_label = "Remove category filter" } to this get filter
 assert filter.value.attrs.class = "ui-filter-pill"
 assert filter.value.children[0].attrs = { class = "ui-filter-pill-name", type = "button", "aria-label" = "Change category" }
-assert filter.value.children[0].on.click = "OpenCategories"
+assert (filter.value.children[0].on as Object).click = "OpenCategories"
 assert filter.value.children[0].children = [{ tag = "strong", children = ["Life"] }, { tag = "span", attrs = { class = "ui-filter-pill-count" }, children = ["4"] }]
-assert filter.value.children[1].attrs["aria-label"] = "Remove category filter"
-assert filter.value.children[1].on.click = "ClearCategory"
+assert (filter.value.children[1] as Styled).attrs["aria-label"] = "Remove category filter"
+assert (filter.value.children[1] as Pressed).on.click = "ClearCategory"
 emit UiFilterPill { label = "Work", count = null, open = null, open_label = null, clear = null, clear_label = null } to this get bare_filter
 assert bare_filter.value.children = [{ tag = "button", attrs = { class = "ui-filter-pill-name", type = "button" }, on = {}, children = [{ tag = "strong", children = ["Work"] }] }]
 
@@ -366,10 +370,10 @@ emit UiIcon { name = "folder" } to this get folder_icon
 emit UiItemCard { lead = folder_icon.value, title = "Belgeler", meta = "3 files", stripe = null, trail = "›", click = { _class = "OpenFolder", value = "f1" } } to this get folder_card
 assert folder_card.value.tag = "button"
 assert folder_card.value.attrs.class = "ui-item"
-assert folder_card.value.on.click = { _class = "OpenFolder", value = "f1" }
-assert folder_card.value.children[0].children[0].tag = "svg"
-assert folder_card.value.children[1].children[0].children = ["Belgeler"]
-assert folder_card.value.children[1].children[1].children = ["3 files"]
+assert (folder_card.value.on as Object).click = { _class = "OpenFolder", value = "f1" }
+assert (folder_card.value.children[0].children[0] as Object).tag = "svg"
+assert (folder_card.value.children[1].children[0] as Holder).children = ["Belgeler"]
+assert (folder_card.value.children[1].children[1] as Holder).children = ["3 files"]
 assert folder_card.value.children[2].children = ["›"]
 | An icon by its name; any other word stays the word.
 emit UiItemCard { lead = "folder", title = "Belgeler", meta = null, stripe = null, trail = null, click = null } to this get named_card
@@ -379,7 +383,7 @@ assert worded_card.value.children[0].children = ["▶"]
 emit UiItemCard { lead = null, title = "Buy milk", meta = ["High", " · 2 days late"], stripe = "warn", trail = null, click = null } to this get task_card
 assert task_card.value.tag = "div"
 assert task_card.value.attrs.class = "ui-item stripe-warn"
-assert task_card.value.children[0].children[1].children = ["High", " · 2 days late"]
+assert (task_card.value.children[0].children[1] as Holder).children = ["High", " · 2 days late"]
 
 emit UiFab { label = "Add", open = false, click = "ToggleDial" } to this get fab
 assert fab.value.attrs.class = "ui-fab"
@@ -431,7 +435,7 @@ assert down.value.tag = "svg"
 emit UiActionSheet { title = "old.txt", note = "In the trash", actions = [{ label = "Restore", click = { _class = "Restore", id = 1 }, danger = false }, { label = "Delete for good", click = "AskForever", danger = true }], no = "CloseActions" } to this get acts
 assert acts.value.children[0].on.click = "CloseActions"
 sheet_card = acts.value.children[1].children[1]
-assert sheet_card.children[0].children[0].children = ["old.txt"]
+assert (sheet_card.children[0].children[0] as Holder).children = ["old.txt"]
 assert sheet_card.children[1].attrs.class = "ui-ask-line"
 assert sheet_card.children[1].on.click = { _class = "Restore", id = 1 }
 assert sheet_card.children[2].attrs.class = "ui-ask-line danger"
@@ -464,11 +468,11 @@ assert quick_card.children[2].children[2].children = ["›"]
 | A held row keeps its tap and its class, and gains the hold.
 emit UiHold { node = { tag = "li", attrs = { class = "task" }, on = { click = "Tap" }, children = [] }, hold = { _class = "Held", id = 7 } } to this get held
 assert held.value.attrs.class = "task ui-holdable"
-assert held.value.on.click = "Tap"
-assert held.value.on.longpress = { _class = "Held", id = 7 }
+assert (held.value.on as Object).click = "Tap"
+assert (held.value.on as Object).longpress = { _class = "Held", id = 7 }
 emit UiHold { node = { tag = "div", attrs = {}, children = [] }, hold = "Held" } to this get bare_row
 assert bare_row.value.attrs.class = "ui-holdable"
-assert bare_row.value.on.longpress = "Held"
+assert (bare_row.value.on as Object).longpress = "Held"
 
 | ── From the shell (ticket 423) ────────────────────────
 

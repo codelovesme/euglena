@@ -19,9 +19,10 @@ emit AiTimeOpen { app = "mike", secret = "right", classes = ["Ask"] } to this
 emit AiTimeTell to this get told_2
 assert told_2.count = 0
 emit Seen to server get seen
-assert seen.declared[0].name = "ai"
-assert seen.declared[0].shared
-assert seen.declared[0].classes = ["Ask"]
+declared ∈ Array of { name ∈ String, shared ∈ Boolean, classes ∈ Array, … } = seen.declared
+assert declared[0].name = "ai"
+assert declared[0].shared
+assert declared[0].classes = ["Ask"]
 assert seen.uses = []
 
 | Two answers are one use; one without the server's word is timed here.
@@ -70,7 +71,7 @@ assert seen_4.asked = 3
 emit AiTimeNote { owner = "gone@test", seconds = 1, began_at = null } to this
 emit AiTimeNote { owner = "bob@test", seconds = 1, began_at = null } to this
 emit AiTimeForget { owner = "bob@test" } to this get forgotten
-assert forgotten is AiTimeForgotten
+assert forgotten ∈ AiTimeForgotten
 emit AiTimeTell to this get told_6
 assert told_6.count = 1
 emit Find { collection = "ai_time" } to store get left

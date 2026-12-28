@@ -38,11 +38,11 @@ FilePageBar { back ∈ Any, title ∈ String, under ∈ Any, acts ∈ Array } =>
 
 | "⋯": Rename, then `items` (`UiMenu`'s, the application's own), Download,
 | Open in Drive and Move to trash. An empty press leaves its line out.
-FilePageMore { file ∈ Object, open ∈ Boolean, toggle ∈ Any, items ∈ Array, rename ∈ Any, save ∈ Any, bin ∈ Any } =>
+FilePageMore { file ∈ { _id ∈ String, name ∈ String, … }, open ∈ Boolean, toggle ∈ Any, items ∈ Array of { label ∈ Any, click ∈ Any, danger ∈ Any, icon ∈ Any, href ∈ Any, … }, rename ∈ Any, save ∈ Any, bin ∈ Any } =>
     emit UiMenuButton { label = "More for this file", open = open, click = toggle } to this get dots
     parts ∈ Array of Any = [dots.value]
     if open
-        lines ∈ Array of Any = []
+        lines ∈ Array of { label ∈ Any, click ∈ Any, danger ∈ Any, icon ∈ Any, href ∈ Any, … } = []
         if rename ≠ null, lines += [{ label = "Rename", click = rename, danger = false, icon = "edit" }]
         lines = lines + items
         if save ≠ null, lines += [{ label = "Download", click = save, danger = false, icon = "download" }]
@@ -76,7 +76,7 @@ FilePageSheet { title ∈ String, children ∈ Array, foot ∈ Array, close ∈ 
     return Node { value = sheet.value + { attrs = { class = "ui-overlay ui-sheet-overlay file-page-sheet " + class } } }
 
 | Asked only when something uses the file: `uses` as Drive's `InUse` has them.
-FilePageBin { title ∈ String, uses ∈ Array, yes ∈ Any, no ∈ Any } =>
+FilePageBin { title ∈ String, uses ∈ Array of { app ∈ String, label ∈ Any, … }, yes ∈ Any, no ∈ Any } =>
     refs = []
     loop one over uses
         app_name = "Keepsake"

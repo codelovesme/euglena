@@ -215,7 +215,8 @@ pub fn generate_main_code(
     // Setup particles — for each organelle carrying a `config` block, emit
     // the particle its module declares as `setup` (`Config`, `Listen`, …)
     // with the block's fields. The result is captured so a gene can check it
-    // (`_cfg_<alias> is Exception`).
+    // (`_cfg_<alias> ∈ Exception`), and asked about where it is sent, so an
+    // organelle that could not be set up does not end the program there.
     //
     // Before the gene links, not after: a gene like `src/server.gene.code`
     // runs an unbounded keep-alive `loop` at link time, and anything emitted
@@ -235,6 +236,11 @@ pub fn generate_main_code(
     let mut emitted_setup = false;
     let mut reads = EnvReads {
         lenient: held_file.is_some(),
+        console: manifest
+            .organelles
+            .iter()
+            .find(|(_, entry)| entry.reference() == "console")
+            .map(|(alias, _)| alias.clone()),
         ..EnvReads::default()
     };
     for (alias, entry) in &manifest.organelles {
@@ -269,7 +275,6 @@ pub fn generate_main_code(
             "emit Config {{ file = {} }} to {env} get _env_file",
             format_config_value(&serde_json::Value::String(file.clone()))
         ));
-        lines.push("assert _env_file is not Exception".to_string());
     }
     for read in &reads.lines {
         lines.push(read.replace(ENV_ALIAS_SLOT, &env));
@@ -586,6 +591,9 @@ struct EnvReads {
     lines: Vec<String>,
     pending: Vec<String>,
     env_alias: Option<String>,
+    /// The alias of the application's `console`, where it has one: what is
+    /// not set is said there.
+    console: Option<String>,
     /// A held application reads an unset variable as `""`, as the baked
     /// entry it replaces did, rather than stopping: it starts inside the
     /// host, and its `.env` was written for an entry that never stopped.
@@ -603,22 +611,31 @@ impl EnvReads {
         let value = format!("_env_{name}");
         if !self.names.iter().any(|n| n == name) {
             self.names.push(name.to_string());
+            let read = format!("_env_read_{name}");
             if self.lenient {
                 self.lines.push(format!(
-                    "emit Get {{ name = \"{name}\", default = \"\" }} to {ENV_ALIAS_SLOT} get _env_read_{name}"
+                    "emit Get {{ name = \"{name}\", default = \"\" }} to {ENV_ALIAS_SLOT} get {read}"
                 ));
             } else {
+                // A failure nobody takes ends the program without a word, so
+                // what is not set is said here, and the program ends badly.
                 self.lines.extend([
-                    format!("emit Require {{ name = \"{name}\" }} to {ENV_ALIAS_SLOT} get _env_read_{name}"),
-                    format!("assert _env_read_{name} is not Exception"),
+                    format!("emit Require {{ name = \"{name}\" }} to {ENV_ALIAS_SLOT} get {read}"),
+                    format!("if {read} ∈ Exception"),
                 ]);
+                if let Some(console) = &self.console {
+                    let said = format!("    emit Print {{ value = {read}.message }} to {console}");
+                    self.lines.push(said);
+                }
+                self.lines
+                    .push("    emit Exit { code = 1 } to core".to_string());
             }
             self.lines.extend([
+                format!("{value} ∈ Number ∪ String = {read}.value as String"),
                 format!("emit Get {{ name = \"{name}\", default = 0 }} to {ENV_ALIAS_SLOT} get _env_number_{name}"),
-                format!("{value} = _env_read_{name}.value"),
                 // Only a value that is there and is a number becomes one.
                 format!(
-                    "if _env_number_{name} is not Exception and _env_number_{name}.found, {value} = _env_number_{name}.value"
+                    "if _env_number_{name} ∉ Exception and _env_number_{name}.found, {value} = _env_number_{name}.value as Number"
                 ),
             ]);
         }
@@ -731,16 +748,21 @@ fn generate_runtime_setup_line(
     reads: &mut EnvReads,
 ) -> String {
     if fields.is_empty() {
-        return format!("emit {setup} {{}} to {target} get _cfg_{target}");
+        return asked(target, format!("emit {setup} {{}} to {target}"));
     }
     let field_str: Vec<String> = fields
         .iter()
         .map(|(k, v)| format!("{} = {}", k, format_runtime_value(v, reads)))
         .collect();
-    format!(
-        "emit {setup} {{ {} }} to {target} get _cfg_{target}",
-        field_str.join(", ")
-    )
+    let fields = field_str.join(", ");
+    asked(target, format!("emit {setup} {{ {fields} }} to {target}"))
+}
+
+/// `emit` with its answer kept, and the question about a failure under it:
+/// without one the program would end there, and with it the application runs
+/// and each call to that organelle says what is wrong.
+fn asked(target: &str, emit: String) -> String {
+    format!("{emit} get _cfg_{target}\nif _cfg_{target} ∈ Exception, _failed_{target} = _cfg_{target}.message")
 }
 
 fn format_config_value(v: &serde_json::Value) -> String {
@@ -775,16 +797,14 @@ fn generate_setup_line(
     fields: &serde_json::Map<String, serde_json::Value>,
 ) -> String {
     if fields.is_empty() {
-        format!("emit {setup} {{}} to {target} get _cfg_{target}")
+        asked(target, format!("emit {setup} {{}} to {target}"))
     } else {
         let field_str: Vec<String> = fields
             .iter()
             .map(|(k, v)| format!("{} = {}", k, format_config_value(v)))
             .collect();
-        format!(
-            "emit {setup} {{ {} }} to {target} get _cfg_{target}",
-            field_str.join(", "),
-        )
+        let fields = field_str.join(", ");
+        asked(target, format!("emit {setup} {{ {fields} }} to {target}"))
     }
 }
 
@@ -1441,7 +1461,15 @@ mod tests {
                 .count(),
             1
         );
-        assert!(content.contains("assert _env_read_STAGING_SECRET is not Exception"));
+        assert!(content.contains(
+            "get _env_read_STAGING_SECRET\nif _env_read_STAGING_SECRET ∈ Exception\n    emit Exit { code = 1 } to core\n"
+        ), "{content}");
+        assert!(
+            content.contains(
+                "get _cfg_auth\nif _cfg_auth ∈ Exception, _failed_auth = _cfg_auth.message"
+            ),
+            "{content}"
+        );
         // A whole value that is one variable keeps its kind; text around
         // variables makes text; a literal stays a literal.
         assert!(content.contains(

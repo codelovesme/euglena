@@ -269,7 +269,8 @@ A reference containing `/` or ending `.so`/`.code` is treated as a literal
 path instead — an escape hatch for a vendored or locally-built organelle.
 
 A `config` block, if given, becomes `emit <Setup> { … } to <alias> get
-_cfg_<alias>` right after the links — where `<Setup>` is the particle the
+_cfg_<alias>` right after the links, with a question about a failure under it,
+so an organelle that could not be set up does not end the application — where `<Setup>` is the particle the
 module names for its configuration (`Config` for most, `Listen` for
 `http_server`), read from its `module.json` via `.code/lock.json`. A
 `config` block on a *stateless* module (`crypto`, `strings`, …) is a
