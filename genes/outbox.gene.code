@@ -101,7 +101,7 @@ OutboxFlush =>
     emit Length { value = outbox_items } to arrays get n
     if n.value = 0
         return Empty
-    emit OutboxDeliver { item = outbox_items[0] } to this get asked
+    emit OutboxDeliver { item = outbox_items[0] as Object } to this get asked
     if asked.id ∈ Number and asked.id > 0
         outbox_flight = asked.id
         return Flushing

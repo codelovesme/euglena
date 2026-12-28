@@ -39,6 +39,10 @@
 | Saving, restoring
 | ---------------------------------------------------------------------------
 
+| A kept version. What else is in it (`source`, `created_at`, `enabled`,
+| `broken`) goes along as it is.
+type Version = { version ∈ Number, … }
+
 | A new version of a program, active from now on; the one before it, if
 | any, stops being active. `enabled` defaults to true.
 VersionsSave { name ∈ Any, source ∈ Any, enabled ∈ Boolean ∪ Null } =>
@@ -49,18 +53,18 @@ VersionsSave { name ∈ Any, source ∈ Any, enabled ∈ Boolean ∪ Null } =>
     on = true
     if enabled = false, on = false
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held ∈ Exception or held ∉ VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
     emit Timestamp to core get now
     next = 1
     kept = []
-    loop one over held.versions
+    loop one over held.versions as Array of Version
         if one.version ≥ next, next = one.version + 1
         kept += [one + { active = false }]
     kept += [{ name = name, version = next, source = source, created_at = now.value, active = true, enabled = on, broken = "" }]
     emit VersionsWrite { name = name, versions = kept } to this get wrote
-    if wrote ∉ VersionsWritten
+    if wrote ∈ Exception or wrote ∉ VersionsWritten
         emit VersionsCouldNot { doing = "kept", name = name, answer = wrote } to this get failed
         return failed
     return VersionsSaved { name = name, version = next, created_at = now.value }
@@ -81,7 +85,7 @@ VersionsRestore { name ∈ String, version ∈ Number } =>
 | Every version of a program, oldest first.
 VersionsOf { name ∈ String } =>
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held ∈ Exception or held ∉ VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
     return VersionsList { name = name, items = held.versions }
@@ -89,10 +93,10 @@ VersionsOf { name ∈ String } =>
 | One version of a program, by number.
 VersionsOne { name ∈ String, version ∈ Number } =>
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held ∈ Exception or held ∉ VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
-    loop one over held.versions
+    loop one over held.versions as Array of Version
         if one.version = version
             return VersionsFound { record = one }
     return VersionsMissing { name = name, version = version }
@@ -127,14 +131,14 @@ VersionsDelete { name ∈ String } =>
 | when it is 0.
 VersionsActivate { name ∈ String, version ∈ Any } =>
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held ∈ Exception or held ∉ VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
     wanted = 0
     if version ∈ Number, wanted = version
     newest = 0
     exists = false
-    loop one over held.versions
+    loop one over held.versions as Array of Version
         if one.version > newest, newest = one.version
         if one.version = wanted, exists = true
     if wanted = 0
@@ -149,17 +153,17 @@ VersionsActivate { name ∈ String, version ∈ Any } =>
 | `VersionsActivated { name, active, was }`.
 VersionsMakeActive { name ∈ String, version ∈ Number } =>
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held ∈ Exception or held ∉ VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
     was = 0
     kept = []
-    loop one over held.versions
+    loop one over held.versions as Array of Version
         if one.active = true, was = one.version
         kept += [one + { active = one.version = version }]
     if was ≠ version
         emit VersionsWrite { name = name, versions = kept } to this get wrote
-        if wrote ∉ VersionsWritten
+        if wrote ∈ Exception or wrote ∉ VersionsWritten
             emit VersionsCouldNot { doing = "kept", name = name, answer = wrote } to this get failed
             return failed
     return VersionsActivated { name = name, active = version, was = was }
@@ -168,12 +172,12 @@ VersionsMakeActive { name ∈ String, version ∈ Number } =>
 | left as it is. `VersionsMissing` when no version is active.
 VersionsMark { name ∈ String, enabled ∈ Boolean ∪ Null, broken ∈ String ∪ Null } =>
     emit VersionsRead { name = name } to this get held
-    if held ∉ VersionsHeld
+    if held ∈ Exception or held ∉ VersionsHeld
         emit VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
     marked = null
     kept = []
-    loop one over held.versions
+    loop one over held.versions as Array of Version
         if one.active ≠ true
             kept += [one]
             continue
@@ -185,7 +189,7 @@ VersionsMark { name ∈ String, enabled ∈ Boolean ∪ Null, broken ∈ String 
     if marked = null
         return VersionsMissing { name = name, version = 0 }
     emit VersionsWrite { name = name, versions = kept } to this get wrote
-    if wrote ∉ VersionsWritten
+    if wrote ∈ Exception or wrote ∉ VersionsWritten
         emit VersionsCouldNot { doing = "kept", name = name, answer = wrote } to this get failed
         return failed
     return VersionsMarked { record = marked }

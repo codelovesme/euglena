@@ -87,7 +87,7 @@ AiTimeSignIn =>
     if aitime_secret = ""
         return AiTimeNoSignIn
     emit Impulse { app = "auth", token = "service-sign-in", particle = AuthenticateApp { app_id = aitime_app, secret = aitime_secret } } to server get signed
-    if signed ∉ AppSignedIn
+    if signed ∈ Exception or signed ∉ AppSignedIn
         return AiTimeNoSignIn
     return AiTimeSignedIn { token = signed.token }
 
@@ -96,11 +96,11 @@ AiTimeTell =>
     if aitime_declared and not aitime_waiting
         return AiTimeTold { count = 0 }
     emit AiTimeSignIn to this get signed
-    if signed ∉ AiTimeSignedIn
+    if signed ∈ Exception or signed ∉ AiTimeSignedIn
         return AiTimeTold { count = 0 }
     if not aitime_declared
         emit Impulse { app = "auth", token = signed.token, particle = DeclareFeatures { features = [{ name = "ai", shared = true, classes = aitime_classes }] } } to server get declared
-        if declared ∉ Features
+        if declared ∈ Exception or declared ∉ Features
             return AiTimeTold { count = 0 }
         aitime_declared = true
     emit Find { collection = "ai_time", filter = {}, sort = { _id = 1 }, limit = 1000 } to store get found
@@ -123,7 +123,7 @@ AiTimeTell =>
             aitime_open = still
             emit Impulse { app = "auth", token = signed.token, particle = RecordUse { subject = use.owner, feature = "ai", amount = use.seconds, key = use.id, free = false, note = "" } } to server get told
             | "Rejected" is auth's last word: an account that is gone.
-            if told ∉ UseRecorded and told ∉ Rejected
+            if told ∈ Exception or told ∉ UseRecorded and told ∉ Rejected
                 return AiTimeTold { count = count }
             emit Delete { key = use.id, collection = "ai_time" } to store
             count = count + 1
@@ -145,10 +145,10 @@ AiTimeOf { owner ∈ Any } =>
                 return AiTime { allowed = one.allowed }
             others += [one]
     emit AiTimeSignIn to this get signed
-    if signed ∉ AiTimeSignedIn
+    if signed ∈ Exception or signed ∉ AiTimeSignedIn
         return AiTime { allowed = true }
     emit Impulse { app = "auth", token = signed.token, particle = EntitlementsFor { subject = owner } } to server get said
-    if said ∉ Entitlements
+    if said ∈ Exception or said ∉ Entitlements or said.items ∉ Array of Object
         return AiTime { allowed = true }
     allowed = true
     loop one over said.items

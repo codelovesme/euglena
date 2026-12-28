@@ -66,9 +66,9 @@ assert bar.value.children[0].tag = "nav"
 assert bar.value.children[0].attrs.class = "ui-tabbar"
 tab_row = bar.value.children[0].children[0]
 assert tab_row.children[0].attrs = { class = "ui-tabbar-tab picked", type = "button", "aria-current" = "page" }
-assert tab_row.children[0].children[1].children = ["Listings"]
+assert (tab_row.children[0].children[1] as Object).children = ["Listings"]
 assert tab_row.children[1].attrs["aria-label"] = "Negotiations, something waits for you"
-assert tab_row.children[1].children[1].attrs.class = "ui-tabbar-dot"
+assert ((tab_row.children[1] as { children ∈ Array, … }).children[1] as { attrs ∈ Object, … }).attrs.class = "ui-tabbar-dot"
 assert tab_row.children[1].on.click = "OpenNegotiations"
 
 emit UiTabs { items = [{ label = "House", click = { _class = "Tab", id = "house" }, picked = true }, { label = "Devices", click = { _class = "Tab", id = "devices" }, picked = false }] } to this get tabs
@@ -247,7 +247,7 @@ emit UiSegmented { label = "Priority", items = [{ label = "High", click = { _cla
 assert seg.value.attrs = { class = "ui-seg", role = "group", "aria-label" = "Priority" }
 assert seg.value.children[0].attrs.class = "ui-seg-option picked"
 assert seg.value.children[0].attrs["aria-pressed"] = "true"
-assert seg.value.children[0].children[0].attrs.style = "background:#eab308"
+assert (seg.value.children[0].children[0] as { attrs ∈ Object, … }).attrs.style = "background:#eab308"
 assert seg.value.children[0].children[1] = "High"
 assert seg.value.children[1].children = ["Low"]
 assert seg.value.children[1].on.click = "PickLow"

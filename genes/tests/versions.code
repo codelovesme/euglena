@@ -65,6 +65,7 @@ assert on ∈ VersionsMarked
 assert on.record.version = 3
 assert on.record.enabled = true
 emit VersionsMark { name = "heating", broken = "will not load" } to this get broke
+assert broke ∈ VersionsMarked
 assert broke.record.enabled = true
 assert broke.record.broken = "will not load"
 emit VersionsOf { name = "heating" } to this get marked
