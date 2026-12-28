@@ -411,7 +411,7 @@ fn plasmid_hosting(
     let mut lines = vec![
         "| Plasmids loaded with `host = true` reach this application's organelles by".to_string(),
         "| name, every one but the plasmid organelle itself.".to_string(),
-        "Offer { app as _plasmid_app, name as _plasmid_name } =>".to_string(),
+        "Offer { app ∈ String as _plasmid_app, name ∈ String as _plasmid_name } =>".to_string(),
     ];
     for alias in &reachable {
         lines.push(format!(
@@ -421,7 +421,7 @@ fn plasmid_hosting(
     lines.push("    return Refused".to_string());
     lines.push(String::new());
     lines.push(
-        "Module { app as _plasmid_app, name as _plasmid_name, particle as _plasmid_particle } =>"
+        "Module { app ∈ String as _plasmid_app, name ∈ String as _plasmid_name, particle ∈ Particle as _plasmid_particle } =>"
             .to_string(),
     );
     for alias in &reachable {
@@ -987,7 +987,8 @@ mod tests {
         );
         let root = tmp_root("plasmid_hosting");
         let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
-        assert!(content.contains("Offer { app as _plasmid_app, name as _plasmid_name } =>"));
+        assert!(content
+            .contains("Offer { app ∈ String as _plasmid_app, name ∈ String as _plasmid_name } =>"));
         assert!(content.contains("    if _plasmid_name = \"push\", return Offered"));
         assert!(content.contains("    if _plasmid_name = \"store\", return Offered"));
         assert!(!content.contains("\"plasmid\", return Offered"));
