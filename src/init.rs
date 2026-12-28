@@ -133,7 +133,7 @@ pub fn run(name: &str, web: bool, service: bool) {
         println!("No starter fixture: a browser app's organelles are archives, and `{cmd} test`");
         println!("interprets rather than builds, so it cannot link them yet.");
     } else if service {
-        println!("  {cmd} install                        (net_server and env)");
+        println!("  {cmd} install                        (net_server, env and console)");
         println!("  {cmd} run                            (listens on 127.0.0.1:8090, from .env)");
         println!("  {cmd} build --release");
         println!("  docker build -t {name} .");
@@ -167,6 +167,7 @@ fn manifest_template(name: &str, web: bool, service: bool) -> String {
         (
             "native",
             r#"
+    "con": "console",
     "env": "env",
     "net": {
       "module": "net_server",
@@ -203,7 +204,7 @@ fn nucleus_gene_template() -> &'static str {
 
 gene_name = "nucleus"
 
-EuglenaHasBeenBorn { cell_name } =>
+EuglenaHasBeenBorn { cell_name ∈ String } =>
     return Alive { cell_name = cell_name }
 "#
 }
@@ -216,13 +217,14 @@ fn service_gene_template() -> &'static str {
 | Any src/*.gene.code file is linked into the app automatically. A particle
 | POSTed to the service arrives here with its `_class` intact, and the
 | handler's answer is the reply, so each handler is one endpoint.
+| `…` lets through what the server adds, such as the `app` in the address.
 
 gene_name = "nucleus"
 
-EuglenaHasBeenBorn { cell_name } =>
+EuglenaHasBeenBorn { cell_name ∈ String } =>
     return Alive { cell_name = cell_name }
 
-Ping { value } =>
+Ping { value ∈ Any, … } =>
     return Pong { value = value }
 "#
 }
@@ -239,7 +241,7 @@ emit Listen to net get listen
 assert listen.ok
 
 port = listen.port
-emit Log { source = "server", level = "Info", message = "listening on port $port" } to net
+emit Print { value = "listening on port $port" } to con
 "#
 }
 
@@ -295,31 +297,31 @@ fn web_gene_template() -> &'static str {
 
 clicks = 0
 
-EuglenaHasBeenBorn { cell_name } =>
-    emit Draw { title = cell_name } to this get drawn
+EuglenaHasBeenBorn { cell_name ∈ String } =>
+    emit Draw { title = cell_name } to this
     return Alive { cell_name = cell_name }
 
 | A click is a particle: the tree says what it means, the page sends it back,
 | and this handler answers it like any other.
-Clicked { } =>
+Clicked { … } =>
     clicks = clicks + 1
-    emit Draw { title = "clicked" } to this get _
+    emit Draw { title = "clicked" } to this
     return Counted { clicks = clicks }
 
 | Everything the reader sees, rebuilt from `clicks`. Nothing is reached for
 | and nothing is patched, so what is shown cannot drift from what is held.
-Draw { title } =>
+Draw { title ∈ String } =>
     emit Render {
-        into = "#app",
+        into = "#app"
         styles = {
             ".card" = { font = "16px system-ui, sans-serif", padding = "2rem" }
-        },
+        }
         tree = {
-            tag = "div",
-            attrs = { class = "card" },
+            tag = "div"
+            attrs = { class = "card" }
             children = [
-                { tag = "h1", children = [title] },
-                { tag = "p", children = ["clicked $clicks times"] },
+                { tag = "h1", children = [title] }
+                { tag = "p", children = ["clicked $clicks times"] }
                 { tag = "button", on = { click = "Clicked" }, children = ["click me"] }
             ]
         }
@@ -351,7 +353,7 @@ fn test_fixture_template() -> &'static str {
 link "../src/nucleus.gene.code"
 
 emit EuglenaHasBeenBorn { cell_name = "test" } to this get born
-assert born is Alive
+assert born ∈ Alive
 assert born.cell_name = "test"
 "#
 }
@@ -364,7 +366,7 @@ fn service_fixture_template() -> &'static str {
 link "../src/nucleus.gene.code"
 
 emit Ping { value = 7 } to this get answer
-assert answer is Pong
+assert answer ∈ Pong
 assert answer.value = 7
 "#
 }
