@@ -1,0 +1,645 @@
+| Chess: the rules, and nothing else. It knows no people, no storage, no
+| screens and no website, so the page that replays a game, the worker that
+| brings games in and the server that will judge moves played live all use
+| the same ones (my-euglena-apps ticket 539).
+|
+| **A position** is a plain value, safe to store and to send:
+|
+|   { board, turn, castle, passant, quiet, number }
+|
+|   board     64 numbers, a1 = 0, b1 = 1 … h8 = 63. 0 is empty; pawn 1,
+|             knight 2, bishop 3, rook 4, queen 5, king 6; Black's are the
+|             same below zero.
+|   turn      1 for White, 0 - 1 for Black
+|   castle    four booleans: White short, White long, Black short, Black long
+|   passant   the square a pawn that just moved two passed over, else 0 - 1
+|   quiet     half moves since a pawn moved or something was taken
+|   number    the number of the move, from 1
+|
+| **A move** is text, from and to and what a pawn becomes: "e2e4", "e7e8q".
+| Castling is the king's move, "e1g1".
+|
+|   ChessStart                        → ChessPosition { position }
+|   ChessFromFen { fen }              → ChessPosition | ChessRefused { reason }
+|   ChessToFen { position }           → ChessFen { fen }
+|   ChessMoves { position, square? }  → ChessMoveList { moves }: every legal
+|                                       move, or those of one square
+|   ChessPlay { position, move }      → ChessPosition | ChessRefused; the only
+|                                       one to use for a move a person sends
+|   ChessApply { position, move }     → ChessPosition, without asking whether
+|                                       the move is legal: for a game already
+|                                       judged
+|   ChessCheck { position }           → ChessChecked { value }
+|   ChessKey { position }             → ChessPositionKey { key }: equal for two
+|                                       positions that count as a repetition
+|   ChessEnd { position, keys? }      → ChessEnded { done, how, winner }; `keys`
+|                                       are the keys of every position of the
+|                                       game so far, this one included
+|   ChessSan { position, san }        → ChessFound { move } | ChessRefused
+|   ChessPgn { pgn }                  → ChessRecord { tags, sans, clocks }
+|
+| `how` is "checkmate", "stalemate", "insufficient", "repetition" (three
+| times) or "fifty" (fifty moves each); the last two are claims in a game
+| over the board and it is the application that decides what they do.
+|
+| Only the standard game. Chess960's castling is not known here.
+|
+| ChessPgn needs `strings` linked as `strs`; the rest needs no alias.
+
+| ── Tables, made once ──────────────────────────────────
+
+chess_eight = [0, 1, 2, 3, 4, 5, 6, 7]
+chess_letters = ["a", "b", "c", "d", "e", "f", "g", "h"]
+chess_files = { a = 0, b = 1, c = 2, d = 3, e = 4, f = 5, g = 6, h = 7 }
+chess_ranks = { "1" = 0, "2" = 1, "3" = 2, "4" = 3, "5" = 4, "6" = 5, "7" = 6, "8" = 7 }
+chess_digits = { "0" = 0, "1" = 1, "2" = 2, "3" = 3, "4" = 4, "5" = 5, "6" = 6, "7" = 7, "8" = 8, "9" = 9 }
+chess_signs = { P = 1, N = 2, B = 3, R = 4, Q = 5, K = 6, p = 0 - 1, n = 0 - 2, b = 0 - 3, r = 0 - 4, q = 0 - 5, k = 0 - 6 }
+chess_white_signs = [".", "P", "N", "B", "R", "Q", "K"]
+chess_black_signs = [".", "p", "n", "b", "r", "q", "k"]
+chess_becomes = { n = 2, b = 3, r = 4, q = 5 }
+chess_becomes_letters = ["q", "r", "b", "n"]
+
+| Straight ways first, slanting ones after: a rook uses 0–3, a bishop 4–7.
+chess_ways = [[0, 1], [0, 0 - 1], [1, 0], [0 - 1, 0], [1, 1], [1, 0 - 1], [0 - 1, 1], [0 - 1, 0 - 1]]
+chess_hops = [[1, 2], [2, 1], [2, 0 - 1], [1, 0 - 2], [0 - 1, 0 - 2], [0 - 2, 0 - 1], [0 - 2, 1], [0 - 1, 2]]
+
+chess_names ∈ Array of String = []
+chess_squares = {}
+chess_file_of ∈ Array of Number = []
+chess_rank_of ∈ Array of Number = []
+chess_knight ∈ Array of Array of Number = []
+chess_king ∈ Array of Array of Number = []
+chess_rays ∈ Array of Array of Array of Number = []
+| The squares a pawn standing here takes on.
+chess_white_takes ∈ Array of Array of Number = []
+chess_black_takes ∈ Array of Array of Number = []
+chess_rank_names = ["1", "2", "3", "4", "5", "6", "7", "8"]
+
+loop chess_r over chess_eight
+    loop chess_f over chess_eight
+        chess_here = chess_r * 8 + chess_f
+        chess_name = chess_letters[chess_f] + chess_rank_names[chess_r]
+        chess_names += [chess_name]
+        chess_squares[chess_name] = chess_here
+        chess_file_of += [chess_f]
+        chess_rank_of += [chess_r]
+        chess_hop_list ∈ Array of Number = []
+        loop chess_way over chess_hops
+            chess_nf = chess_f + chess_way[0]
+            chess_nr = chess_r + chess_way[1]
+            if chess_nf ≥ 0 and chess_nf ≤ 7 and chess_nr ≥ 0 and chess_nr ≤ 7, chess_hop_list += [chess_nr * 8 + chess_nf]
+        chess_knight += [chess_hop_list]
+        chess_ray_list ∈ Array of Array of Number = []
+        chess_step_list ∈ Array of Number = []
+        loop chess_way over chess_ways
+            chess_ray ∈ Array of Number = []
+            chess_nf = chess_f + chess_way[0]
+            chess_nr = chess_r + chess_way[1]
+            loop
+                if chess_nf < 0 or chess_nf > 7 or chess_nr < 0 or chess_nr > 7, break
+                chess_ray += [chess_nr * 8 + chess_nf]
+                chess_nf = chess_nf + chess_way[0]
+                chess_nr = chess_nr + chess_way[1]
+            chess_ray_list += [chess_ray]
+            if chess_ray ≠ [], chess_step_list += [chess_ray[0]]
+        chess_rays += [chess_ray_list]
+        chess_king += [chess_step_list]
+        chess_up ∈ Array of Number = []
+        chess_down ∈ Array of Number = []
+        if chess_f > 0 and chess_r < 7, chess_up += [chess_here + 7]
+        if chess_f < 7 and chess_r < 7, chess_up += [chess_here + 9]
+        if chess_f > 0 and chess_r > 0, chess_down += [chess_here - 9]
+        if chess_f < 7 and chess_r > 0, chess_down += [chess_here - 7]
+        chess_white_takes += [chess_up]
+        chess_black_takes += [chess_down]
+
+| ── Positions ──────────────────────────────────────────
+
+ChessStart =>
+    emit ChessFromFen { fen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1" } to this get start
+    return start
+
+| The last two parts may be missing, as they are in chess.com's answers.
+ChessFromFen { fen ∈ String } =>
+    if fen ∉ String or fen = ""
+        return ChessRefused { reason = "a FEN is text" }
+    parts = [""]
+    i = 0
+    loop
+        c = fen[i]
+        if c = null, break
+        if c = " ", parts += [""]
+        if c ≠ " ", parts[length - 1] = parts[length - 1] + c
+        i += 1
+    board ∈ Array of Number = []
+    loop each over chess_names
+        board += [0]
+    rank = 7
+    file = 0
+    i = 0
+    kings = [0, 0]
+    loop
+        c = parts[0][i]
+        if c = null, break
+        i += 1
+        if c = "/"
+            if file ≠ 8
+                return ChessRefused { reason = "a FEN's rows hold eight squares" }
+            rank = rank - 1
+            file = 0
+            continue
+        if chess_digits[c] ∈ Number
+            file += chess_digits[c]
+            continue
+        if chess_signs[c] ∉ Number or file > 7 or rank < 0
+            return ChessRefused { reason = "not a FEN: " + fen }
+        board[rank * 8 + file] = chess_signs[c]
+        if c = "K", kings[0] += 1
+        if c = "k", kings[1] += 1
+        file += 1
+    if rank ≠ 0 or file ≠ 8 or kings ≠ [1, 1]
+        return ChessRefused { reason = "not a whole board: " + fen }
+    turn = 1
+    if parts[1] = "b", turn = 0 - 1
+    castle = [false, false, false, false]
+    if parts[2] ∈ String
+        i = 0
+        loop
+            c = parts[2][i]
+            if c = null, break
+            if c = "K", castle[0] = true
+            if c = "Q", castle[1] = true
+            if c = "k", castle[2] = true
+            if c = "q", castle[3] = true
+            i += 1
+    passant = 0 - 1
+    if parts[3] ∈ String and chess_squares[parts[3]] ∈ Number, passant = chess_squares[parts[3]]
+    emit ChessWhole { text = parts[4], fallback = 0 } to this get quiet
+    emit ChessWhole { text = parts[5], fallback = 1 } to this get number
+    return ChessPosition { position = { board = board, turn = turn, castle = castle, passant = passant, quiet = quiet.value, number = number.value } }
+
+ChessToFen { position ∈ Object } =>
+    text = ""
+    loop up over chess_eight
+        empty = 0
+        loop file over chess_eight
+            piece = position.board[(7 - up) * 8 + file]
+            if piece = 0
+                empty += 1
+                continue
+            if empty > 0, text = text + "$empty"
+            empty = 0
+            if piece > 0, text = text + chess_white_signs[piece]
+            if piece < 0, text = text + chess_black_signs[0 - piece]
+        if empty > 0, text = text + "$empty"
+        if up < 7, text = text + "/"
+    turn = "w"
+    if position.turn < 0, turn = "b"
+    castle = ""
+    if position.castle[0], castle = castle + "K"
+    if position.castle[1], castle = castle + "Q"
+    if position.castle[2], castle = castle + "k"
+    if position.castle[3], castle = castle + "q"
+    if castle = "", castle = "-"
+    passant = "-"
+    if position.passant ≥ 0, passant = chess_names[position.passant]
+    return ChessFen { fen = "$text $turn $castle $passant $position.quiet $position.number" }
+
+| Two positions are the same when the pieces, the turn, the castling and the
+| taking in passing are; the last only counts when a pawn stands ready to.
+ChessKey { position ∈ Object } =>
+    same = position
+    if position.passant ≥ 0
+        from_here = chess_black_takes[position.passant]
+        if position.turn < 0, from_here = chess_white_takes[position.passant]
+        ready = false
+        loop one over from_here
+            if position.board[one] = position.turn
+                emit ChessStep { position = position, from = one, into = position.passant, becomes = 0 } to this get after
+                emit ChessKingHit { board = after.position.board, side = position.turn } to this get hit
+                if not hit.value, ready = true
+        if not ready, same = position + { passant = 0 - 1 }
+    emit ChessToFen { position = same + { quiet = 0, number = 0 } } to this get said
+    return ChessPositionKey { key = said.fen }
+
+| ── Attacks ────────────────────────────────────────────
+
+ChessAttacked { board ∈ Array of Number, square ∈ Number, by ∈ Number } =>
+    behind = chess_black_takes[square]
+    if by < 0, behind = chess_white_takes[square]
+    loop at over behind
+        if board[at] = by
+            return ChessHit { value = true }
+    loop at over chess_knight[square]
+        if board[at] = 2 * by
+            return ChessHit { value = true }
+    loop at over chess_king[square]
+        if board[at] = 6 * by
+            return ChessHit { value = true }
+    loop way, ray over chess_rays[square]
+        slides = 4 * by
+        if way > 3, slides = 3 * by
+        loop at over ray
+            piece = board[at]
+            if piece = 0, continue
+            if piece = slides or piece = 5 * by
+                return ChessHit { value = true }
+            break
+    return ChessHit { value = false }
+
+| Whether the king of `side` stands attacked.
+ChessKingHit { board ∈ Array of Number, side ∈ Number } =>
+    king = 6 * side
+    where = 0 - 1
+    loop at, piece over board
+        if piece = king
+            where = at
+            break
+    if where < 0
+        return ChessHit { value = false }
+    emit ChessAttacked { board = board, square = where, by = 0 - side } to this get hit
+    return hit
+
+ChessCheck { position ∈ Object } =>
+    emit ChessKingHit { board = position.board, side = position.turn } to this get hit
+    return ChessChecked { value = hit.value }
+
+| ── Moving ─────────────────────────────────────────────
+
+| The position after a move that is known to be one. `becomes` is 0, or the
+| piece a pawn turns into.
+ChessStep { position ∈ Object, from ∈ Number, into ∈ Number, becomes ∈ Number } =>
+    board = position.board
+    castle = position.castle
+    side = position.turn
+    piece = board[from]
+    kind = piece * side
+    quiet = position.quiet + 1
+    if board[into] ≠ 0 or kind = 1, quiet = 0
+    passant = 0 - 1
+    board[from] = 0
+    board[into] = piece
+    if kind = 1
+        if into = position.passant, board[into - 8 * side] = 0
+        if into - from = 16 * side, passant = from + 8 * side
+        if becomes > 1, board[into] = becomes * side
+    if kind = 6
+        if into - from = 2 and chess_file_of[from] = 4
+            board[from + 3] = 0
+            board[from + 1] = 4 * side
+        if from - into = 2 and chess_file_of[from] = 4
+            board[from - 4] = 0
+            board[from - 1] = 4 * side
+    if from = 4 or from = 7 or into = 7, castle[0] = false
+    if from = 4 or from = 0 or into = 0, castle[1] = false
+    if from = 60 or from = 63 or into = 63, castle[2] = false
+    if from = 60 or from = 56 or into = 56, castle[3] = false
+    number = position.number
+    if side < 0, number += 1
+    return ChessPosition { position = { board = board, turn = 0 - side, castle = castle, passant = passant, quiet = quiet, number = number } }
+
+ChessReadMove { move ∈ String } =>
+    if move ∉ String
+        return ChessRefused { reason = "a move is text" }
+    from = chess_squares[move[0, 2)]
+    into = chess_squares[move[2, 4)]
+    if from ∉ Number or into ∉ Number
+        return ChessRefused { reason = "not a move: " + move }
+    becomes = 0
+    if move[4] ≠ null
+        if chess_becomes[move[4]] ∉ Number or move[5] ≠ null
+            return ChessRefused { reason = "not a move: " + move }
+        becomes = chess_becomes[move[4]]
+    return ChessRead { from = from, into = into, becomes = becomes }
+
+ChessApply { position ∈ Object, move ∈ String } =>
+    emit ChessReadMove { move = move } to this get read
+    if read ∉ ChessRead
+        return read
+    if position.board[read.from] = 0
+        return ChessRefused { reason = "nothing stands on " + move[0, 2) }
+    emit ChessStep { position = position, from = read.from, into = read.into, becomes = read.becomes } to this get after
+    return after
+
+ChessPlay { position ∈ Object, move ∈ String } =>
+    emit ChessReadMove { move = move } to this get read
+    if read ∉ ChessRead
+        return read
+    emit ChessMoves { position = position, square = read.from } to this get legal
+    loop one over legal.moves
+        if one = move
+            emit ChessStep { position = position, from = read.from, into = read.into, becomes = read.becomes } to this get after
+            return after
+    return ChessRefused { reason = "not a legal move: " + move }
+
+| Where the piece on a square could go if its own king did not matter.
+ChessReach { position ∈ Object, square ∈ Number } =>
+    board = position.board
+    side = position.turn
+    kind = board[square] * side
+    found ∈ Array of Number = []
+    if kind = 1
+        ahead = square + 8 * side
+        if board[ahead] = 0
+            found += [ahead]
+            home = 1
+            if side < 0, home = 6
+            if chess_rank_of[square] = home and board[ahead + 8 * side] = 0, found += [ahead + 8 * side]
+        takes = chess_white_takes[square]
+        if side < 0, takes = chess_black_takes[square]
+        loop at over takes
+            if board[at] * side < 0 or at = position.passant, found += [at]
+    if kind = 2
+        loop at over chess_knight[square]
+            if board[at] * side ≤ 0, found += [at]
+    if kind = 6
+        loop at over chess_king[square]
+            if board[at] * side ≤ 0, found += [at]
+        | Castling: the king neither stands in, passes through nor ends in
+        | check; the end is asked with every other move.
+        short = position.castle[0]
+        long = position.castle[1]
+        home = 4
+        if side < 0
+            short = position.castle[2]
+            long = position.castle[3]
+            home = 60
+        if square = home and (short or long)
+            emit ChessAttacked { board = board, square = square, by = 0 - side } to this get now
+            if not now.value
+                if short and board[square + 1] = 0 and board[square + 2] = 0 and board[square + 3] = 4 * side
+                    emit ChessAttacked { board = board, square = square + 1, by = 0 - side } to this get passing
+                    if not passing.value, found += [square + 2]
+                if long and board[square - 1] = 0 and board[square - 2] = 0 and board[square - 3] = 0 and board[square - 4] = 4 * side
+                    emit ChessAttacked { board = board, square = square - 1, by = 0 - side } to this get across
+                    if not across.value, found += [square - 2]
+    if kind = 3 or kind = 4 or kind = 5
+        loop way, ray over chess_rays[square]
+            if kind = 4 and way > 3, break
+            if kind = 3 and way < 4, continue
+            loop at over ray
+                if board[at] * side > 0, break
+                found += [at]
+                if board[at] ≠ 0, break
+    return ChessReached { squares = found }
+
+ChessMoves { position ∈ Object, square ∈ Any } =>
+    moves ∈ Array of String = []
+    side = position.turn
+    loop at, piece over position.board
+        if piece * side ≤ 0, continue
+        if square ∈ Number and at ≠ square, continue
+        emit ChessReach { position = position, square = at } to this get reach
+        loop into over reach.squares
+            emit ChessStep { position = position, from = at, into = into, becomes = 0 } to this get after
+            emit ChessKingHit { board = after.position.board, side = side } to this get hit
+            if hit.value, continue
+            named = chess_names[at] + chess_names[into]
+            if piece * side = 1 and (into > 55 or into < 8)
+                loop letter over chess_becomes_letters
+                    moves += [named + letter]
+                continue
+            moves += [named]
+    return ChessMoveList { moves = moves }
+
+| ── How a game ended ───────────────────────────────────
+
+ChessEnd { position ∈ Object, keys ∈ Any } =>
+    emit ChessMoves { position = position } to this get legal
+    if legal.moves = []
+        emit ChessCheck { position = position } to this get check
+        if check.value
+            return ChessEnded { done = true, how = "checkmate", winner = 0 - position.turn }
+        return ChessEnded { done = true, how = "stalemate", winner = 0 }
+    | Too few pieces: kings alone, with one knight or bishop, or with
+    | bishops that all stand on squares of one colour.
+    minor = 0
+    knights = 0
+    colours = [0, 0]
+    enough = false
+    loop at, piece over position.board
+        kind = piece * piece
+        if kind = 1 or kind = 16 or kind = 25
+            enough = true
+            break
+        if kind = 4
+            knights += 1
+            minor += 1
+        if kind = 9
+            minor += 1
+            shade = 0
+            sum = chess_file_of[at] + chess_rank_of[at]
+            loop
+                if sum < 2, break
+                sum = sum - 2
+            if sum = 1, shade = 1
+            colours[shade] += 1
+    if not enough and (minor < 2 or (knights = 0 and (colours[0] = 0 or colours[1] = 0)))
+        return ChessEnded { done = true, how = "insufficient", winner = 0 }
+    if keys ∈ Array
+        emit ChessKey { position = position } to this get now
+        times = 0
+        loop key over keys
+            if key = now.key, times += 1
+        if times ≥ 3
+            return ChessEnded { done = true, how = "repetition", winner = 0 }
+    if position.quiet ≥ 100
+        return ChessEnded { done = true, how = "fifty", winner = 0 }
+    return ChessEnded { done = false, how = "", winner = 0 }
+
+| ── Recorded games ─────────────────────────────────────
+
+| "Nbd7", "exd8=Q+", "O-O": the move a record means in this position.
+ChessSan { position ∈ Object, san ∈ String } =>
+    if san ∉ String or san = ""
+        return ChessRefused { reason = "a move is text" }
+    board = position.board
+    side = position.turn
+    bare = ""
+    becomes = 0
+    into_letter = ""
+    i = 0
+    loop
+        c = san[i]
+        if c = null, break
+        i += 1
+        if c = "+" or c = "#" or c = "!" or c = "?" or c = "x" or c = "=" or c = "-", continue
+        bare = bare + c
+    if bare = "OO" or bare = "OOO" or bare = "00" or bare = "000"
+        home = 4
+        if side < 0, home = 60
+        goal = home + 2
+        if bare[2] ≠ null, goal = home - 2
+        emit ChessReach { position = position, square = home } to this get castling
+        loop at over castling.squares
+            if at = goal and board[home] = 6 * side
+                emit ChessStep { position = position, from = home, into = goal, becomes = 0 } to this get castled
+                emit ChessKingHit { board = castled.position.board, side = side } to this get hit
+                if not hit.value
+                    return ChessFound { move = chess_names[home] + chess_names[goal], from = home, into = goal, becomes = 0 }
+        return ChessRefused { reason = "cannot castle here: " + san }
+    kind = 1
+    first = bare[0]
+    if chess_signs[first] ∈ Number and chess_signs[first] > 1
+        kind = chess_signs[first]
+        bare = bare[1, length)
+    | Only a capital names a piece: "bxc3" is a pawn, and `b` is a sign.
+    last = bare[length - 1]
+    if kind = 1 and chess_signs[last] ∈ Number and chess_signs[last] > 1 and chess_signs[last] < 6
+        becomes = chess_signs[last]
+        into_letter = chess_becomes_letters[5 - becomes]
+        bare = bare[0, length - 1)
+    into = chess_squares[bare[length - 2, length)]
+    if into ∉ Number
+        return ChessRefused { reason = "not a move: " + san }
+    file = 0 - 1
+    rank = 0 - 1
+    hints = bare[0, length - 2)
+    loop hint over [hints[0], hints[1]]
+        if hint = null, break
+        if chess_files[hint] ∈ Number, file = chess_files[hint]
+        if chess_ranks[hint] ∈ Number, rank = chess_ranks[hint]
+    if board[into] * side > 0
+        return ChessRefused { reason = "its own piece stands there: " + san }
+    wanted = kind * side
+    found ∈ Array of Number = []
+    if kind = 1
+        if file < 0
+            one_back = into - 8 * side
+            if board[into] = 0
+                if board[one_back] = wanted, found += [one_back]
+                home = 3
+                if side < 0, home = 4
+                if board[one_back] = 0 and chess_rank_of[into] = home and board[one_back - 8 * side] = wanted, found += [one_back - 8 * side]
+        if file ≥ 0 and (board[into] ≠ 0 or into = position.passant)
+            behind = chess_black_takes[into]
+            if side < 0, behind = chess_white_takes[into]
+            loop at over behind
+                if board[at] = wanted and chess_file_of[at] = file, found += [at]
+        if (into > 55 or into < 8) and becomes = 0
+            return ChessRefused { reason = "what the pawn becomes is not said: " + san }
+    if kind = 2 or kind = 6
+        near = chess_knight[into]
+        if kind = 6, near = chess_king[into]
+        loop at over near
+            if board[at] = wanted, found += [at]
+    if kind > 2 and kind < 6
+        loop way, ray over chess_rays[into]
+            if kind = 4 and way > 3, break
+            if kind = 3 and way < 4, continue
+            loop at over ray
+                if board[at] = 0, continue
+                if board[at] = wanted, found += [at]
+                break
+    fits ∈ Array of Number = []
+    loop at over found
+        if file ≥ 0 and chess_file_of[at] ≠ file, continue
+        if rank ≥ 0 and chess_rank_of[at] ≠ rank, continue
+        emit ChessStep { position = position, from = at, into = into, becomes = becomes } to this get after
+        emit ChessKingHit { board = after.position.board, side = side } to this get hit
+        if not hit.value, fits += [at]
+    if fits = []
+        return ChessRefused { reason = "no piece can play " + san }
+    if fits[1] ≠ null
+        return ChessRefused { reason = "more than one piece can play " + san }
+    return ChessFound { move = chess_names[fits[0]] + chess_names[into] + into_letter, from = fits[0], into = into, becomes = becomes }
+
+| A record's tags, its moves as written and the clock after each, in seconds
+| (null when the record has none). Side lines and remarks are left out.
+ChessPgn { pgn ∈ String } =>
+    tags = {}
+    sans ∈ Array of String = []
+    clocks ∈ Array of (Number ∪ Null) = []
+    emit Split { value = pgn, separator = "\n" } to strs get lines
+    if lines ∈ Exception
+        return ChessRefused { reason = "a PGN is text" }
+    remark = false
+    aside = 0
+    clock_next = false
+    loop written over lines.value
+        emit Trim { value = written } to strs get trimmed
+        line = trimmed.value
+        if line[0] = "[" and not remark
+            emit Split { value = line, separator = "\"" } to strs get halves
+            emit Split { value = halves.value[0], separator = " " } to strs get names
+            tag = names.value[0]
+            if halves.value[1] ∈ String and tag[1] ≠ null, tags[tag[1, length)] = halves.value[1]
+            continue
+        emit Split { value = line, separator = " " } to strs get words
+        loop raw over words.value
+            word = raw
+            if word = "", continue
+            if not remark and word[0] = "{", remark = true
+            if remark
+                if clock_next and clocks ≠ []
+                    emit ChessClock { text = word } to this get clock
+                    clocks[length - 1] = clock.value
+                clock_next = false
+                if word = "{[%clk" or word = "[%clk", clock_next = true
+                if word[length - 1] = "}", remark = false
+                continue
+            if word[0] = "("
+                aside += 1
+                loop
+                    word = word[1, length)
+                    if word[0] ≠ "(", break
+                    aside += 1
+            if aside > 0
+                loop
+                    if word = "" or word[length - 1] ≠ ")", break
+                    aside = aside - 1
+                    word = word[0, length - 1)
+                continue
+            if word[0] = "\$" or word = "*" or word = "1-0" or word = "0-1" or word = "1/2-1/2", continue
+            | "12.", "12..." and "12.e4".
+            if chess_digits[word[0]] ∈ Number and word[0, 3) ≠ "0-0"
+                i = 0
+                loop
+                    c = word[i]
+                    if c = null, break
+                    if c ≠ "." and chess_digits[c] ∉ Number, break
+                    i += 1
+                word = word[i, length)
+            if word = "", continue
+            sans += [word]
+            clocks += [null]
+    return ChessRecord { tags = tags, sans = sans, clocks = clocks }
+
+| "0:02:57.6]}" is 177.6 seconds.
+ChessClock { text ∈ String } =>
+    total = 0
+    part = 0
+    tenth = 0
+    i = 0
+    loop
+        c = text[i]
+        if c = null, break
+        i += 1
+        if c = ":"
+            total = (total + part) * 60
+            part = 0
+            continue
+        if c = "."
+            tenth = 0.1
+            continue
+        if chess_digits[c] ∉ Number, break
+        if tenth > 0
+            part = part + chess_digits[c] * tenth
+            tenth = tenth / 10
+            continue
+        part = part * 10 + chess_digits[c]
+    return ChessSeconds { value = total + part }
+
+ChessWhole { text ∈ Any, fallback ∈ Number } =>
+    if text ∉ String or text = ""
+        return ChessNumber { value = fallback }
+    value = 0
+    i = 0
+    loop
+        c = text[i]
+        if c = null, break
+        if chess_digits[c] ∉ Number
+            return ChessNumber { value = fallback }
+        value = value * 10 + chess_digits[c]
+        i += 1
+    return ChessNumber { value = value }
