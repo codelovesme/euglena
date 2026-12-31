@@ -1,0 +1,128 @@
+| The chess gene against known answers: how many moves there are in positions
+| everybody has counted, every special move, every way a game ends, and a
+| whole recorded game.
+
+link "support/chess_strings.so" as strs
+link "../chess.gene.code"
+
+| How many positions there are after `depth` moves.
+Count { position ∈ Object, depth ∈ Number } =>
+    emit ChessMoves { position = position } to this get legal
+    total = 0
+    loop move over legal.moves
+        if depth = 1
+            total += 1
+            continue
+        emit ChessApply { position = position, move = move } to this get after
+        emit Count { position = after.position, depth = depth - 1 } to this get below
+        total += below.value
+    return Counted { value = total }
+
+loop known over [
+    ["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", 2, 400]
+    ["r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", 2, 2039]
+    ["8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1", 3, 2812]
+    ["r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", 2, 264]
+    ["rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", 2, 1486]
+]
+    emit ChessFromFen { fen = known[0] } to this get start
+    assert start ∈ ChessPosition
+    emit ChessToFen { position = start.position } to this get back
+    assert back.fen = known[0]
+    emit Count { position = start.position, depth = known[1] } to this get count
+    assert count.value = known[2]
+
+| ── Special moves ──
+emit ChessFromFen { fen = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1" } to this get open
+emit ChessPlay { position = open.position, move = "e1g1" } to this get short
+emit ChessToFen { position = short.position } to this get short_fen
+assert short_fen.fen = "r3k2r/8/8/8/8/8/8/R4RK1 b kq - 1 1"
+emit ChessSan { position = open.position, san = "O-O-O+" } to this get long
+assert long.move = "e1c1"
+
+emit ChessFromFen { fen = "4k3/8/8/8/4Pp2/8/8/4K3 b - e3 0 1" } to this get passing
+emit ChessPlay { position = passing.position, move = "f4e3" } to this get passed
+emit ChessToFen { position = passed.position } to this get passed_fen
+assert passed_fen.fen = "4k3/8/8/8/8/4p3/8/4K3 w - - 0 2"
+
+emit ChessFromFen { fen = "3rk3/4P3/8/8/8/8/8/4K3 w - - 0 1" } to this get last_row
+emit ChessSan { position = last_row.position, san = "exd8=N" } to this get under
+assert under.move = "e7d8n"
+emit ChessPlay { position = last_row.position, move = "e7d8n" } to this get became
+assert became.position.board[59] = 2
+emit ChessPlay { position = last_row.position, move = "e7d8" } to this get unsaid
+assert unsaid ∈ ChessRefused
+
+| ── What may not be played ──
+emit ChessStart to this get start
+emit ChessPlay { position = start.position, move = "e2e5" } to this get far
+assert far ∈ ChessRefused
+emit ChessPlay { position = start.position, move = "e7e5" } to this get not_theirs
+assert not_theirs ∈ ChessRefused
+emit ChessPlay { position = start.position, move = "hello" } to this get nonsense
+assert nonsense ∈ ChessRefused
+| A pinned knight stays, and of two rooks the free one is meant.
+emit ChessFromFen { fen = "4r1k1/8/8/8/8/4N3/8/4K3 w - - 0 1" } to this get pinned
+emit ChessPlay { position = pinned.position, move = "e3d5" } to this get unpinned
+assert unpinned ∈ ChessRefused
+emit ChessFromFen { fen = "4r1k1/8/8/8/8/4N3/8/4K1N1 w - - 0 1" } to this get two_knights
+emit ChessSan { position = two_knights.position, san = "Ne2" } to this get free
+assert free.move = "g1e2"
+emit ChessFromFen { fen = "4k3/8/8/8/R6R/8/8/R3K3 w - - 0 1" } to this get rooks
+emit ChessSan { position = rooks.position, san = "Rhd4" } to this get by_file
+assert by_file.move = "h4d4"
+emit ChessSan { position = rooks.position, san = "R1a3" } to this get by_rank
+assert by_rank.move = "a1a3"
+emit ChessSan { position = rooks.position, san = "Rd4" } to this get unclear
+assert unclear ∈ ChessRefused
+emit ChessFromFen { fen = "not a board" } to this get bad
+assert bad ∈ ChessRefused
+
+| ── How a game ends ──
+loop known over [
+    ["rnb1kbnr/pppp1ppp/8/4p3/6Pq/5P2/PPPPP2P/RNBQKBNR w KQkq - 1 3", "checkmate", 0 - 1]
+    ["7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", "stalemate", 0]
+    ["4k3/8/8/8/8/8/8/4KN2 w - - 0 1", "insufficient", 0]
+    ["4kb2/8/8/8/8/8/8/2B1K3 w - - 0 1", "insufficient", 0]
+    ["4k3/8/8/8/8/8/4R3/4K3 w - - 100 80", "fifty", 0]
+    ["4kb2/8/8/8/8/8/8/3BK3 w - - 0 1", "", 0]
+]
+    emit ChessFromFen { fen = known[0] } to this get at
+    emit ChessEnd { position = at.position } to this get ended
+    assert ended.how = known[1]
+    assert ended.winner = known[2]
+
+position = start.position
+emit ChessKey { position = position } to this get first_key
+keys = [first_key.key]
+loop move over ["g1f3", "g8f6", "f3g1", "f6g8", "g1f3", "g8f6", "f3g1", "f6g8"]
+    emit ChessEnd { position = position, keys = keys } to this get not_yet
+    assert not not_yet.done
+    emit ChessPlay { position = position, move = move } to this get after
+    position = after.position
+    emit ChessKey { position = position } to this get key
+    keys += [key.key]
+emit ChessEnd { position = position, keys = keys } to this get thrice
+assert thrice.how = "repetition"
+
+| ── A recorded game, as chess.com writes one and as a book does ──
+record = "[White \"Morphy\"]\n[Black \"Duke Karl\"]\n\n1. e4 {[%clk 0:09:58.5]} 1... e5 {[%clk 1:00:00]} 2. Nf3 d6 3.d4 Bg4 \$6 (3... exd4 4. Qxd4 (4. Nxd4 Nf6)) 4. dxe5 {a long remark} Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0"
+emit ChessPgn { pgn = record } to this get read
+assert read.tags.White = "Morphy"
+assert read.tags.Black = "Duke Karl"
+assert read.sans[32] = "Rd8#"
+assert read.sans[33] = null
+assert read.clocks[0] = 598.5
+assert read.clocks[1] = 3600
+assert read.clocks[2] = null
+position = start.position
+loop san over read.sans
+    emit ChessSan { position = position, san = san } to this get found
+    assert found ∈ ChessFound
+    emit ChessPlay { position = position, move = found.move } to this get after
+    assert after ∈ ChessPosition
+    position = after.position
+emit ChessToFen { position = position } to this get final
+assert final.fen = "1n1Rkb1r/p4ppp/4q3/4p1B1/4P3/8/PPP2PPP/2K5 b k - 1 17"
+emit ChessEnd { position = position } to this get mate
+assert mate.how = "checkmate" and mate.winner = 1
