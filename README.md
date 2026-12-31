@@ -119,7 +119,7 @@ With a name, it also keeps the manifest in step, which is the whole reason it
 wraps `code install`. A module already declared is not declared twice — that
 would be a second organelle, and a module has state, so two names are two of
 them; ask for that with `--as`. An alias already naming something else is
-refused rather than repointed, since every `emit ... to <alias>` means it.
+refused rather than repointed, since every `send ... to <alias>` means it.
 
 Either way the manifest says which bytes to fetch: an app whose `"runtime"`
 is `"web"` gets the browser's archive rather than the machine's library,
@@ -268,7 +268,7 @@ alias the manifest is keyed by and `euglena list` prints. `uninstall` needs
 A reference containing `/` or ending `.so`/`.code` is treated as a literal
 path instead — an escape hatch for a vendored or locally-built organelle.
 
-A `config` block, if given, becomes `emit <Setup> { … } to <alias> get
+A `config` block, if given, becomes `send <Setup> { … } to <alias> get
 _cfg_<alias>` right after the links, with a question about a failure under it,
 so an organelle that could not be set up does not end the application — where `<Setup>` is the particle the
 module names for its configuration (`Config` for most, `Listen` for

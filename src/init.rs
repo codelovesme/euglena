@@ -89,7 +89,7 @@ pub fn run(name: &str, web: bool, service: bool) {
     // A starter test fixture so `euglena test` has something to say.
     //
     // Not for a browser app, which has nothing it could say yet: its genes
-    // emit to organelles that exist as archives, `code test` interprets, and
+    // send to organelles that exist as archives, `code test` interprets, and
     // an archive is linked by a build or not at all. The modules do have
     // machine builds that answer "there is no page here" — that is what they
     // are for — but a project pins one artifact per module, so an app cannot
@@ -237,11 +237,11 @@ fn server_gene_template() -> &'static str {
 | link alphabetically, so the handlers this serves are already registered.
 | The service lives as long as the listener does; nothing keeps it alive.
 
-emit Listen to net get listen
+send Listen to net get listen
 assert listen.ok
 
 port = listen.port
-emit Print { value = "listening on port $port" } to con
+send Print { value = "listening on port $port" } to con
 "#
 }
 
@@ -298,20 +298,20 @@ fn web_gene_template() -> &'static str {
 clicks = 0
 
 EuglenaHasBeenBorn { cell_name ∈ String } =>
-    emit Draw { title = cell_name } to this
+    send Draw { title = cell_name } to this
     return Alive { cell_name = cell_name }
 
 | A click is a particle: the tree says what it means, the page sends it back,
 | and this handler answers it like any other.
 Clicked { … } =>
     clicks = clicks + 1
-    emit Draw { title = "clicked" } to this
+    send Draw { title = "clicked" } to this
     return Counted { clicks = clicks }
 
 | Everything the reader sees, rebuilt from `clicks`. Nothing is reached for
 | and nothing is patched, so what is shown cannot drift from what is held.
 Draw { title ∈ String } =>
-    emit Render {
+    send Render {
         into = "#app"
         styles = {
             ".card" = { font = "16px system-ui, sans-serif", padding = "2rem" }
@@ -352,7 +352,7 @@ fn test_fixture_template() -> &'static str {
 
 link "../src/nucleus.gene.code"
 
-emit EuglenaHasBeenBorn { cell_name = "test" } to this get born
+send EuglenaHasBeenBorn { cell_name = "test" } to this get born
 assert born ∈ Alive
 assert born.cell_name = "test"
 "#
@@ -365,7 +365,7 @@ fn service_fixture_template() -> &'static str {
 
 link "../src/nucleus.gene.code"
 
-emit Ping { value = 7 } to this get answer
+send Ping { value = 7 } to this get answer
 assert answer ∈ Pong
 assert answer.value = 7
 "#

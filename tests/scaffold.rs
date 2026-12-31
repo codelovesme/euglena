@@ -82,7 +82,7 @@ fn init_service_scaffolds_a_listener_and_its_image() {
     assert_eq!(manifest["organelles"]["con"], "console");
 
     let server = fs::read_to_string(root.join("src/server.gene.code")).unwrap();
-    assert!(server.contains("emit Listen to net"));
+    assert!(server.contains("send Listen to net"));
     let nucleus = fs::read_to_string(root.join("src/nucleus.gene.code")).unwrap();
     assert!(nucleus.contains("Ping { value ∈ Any, … } =>"));
 

@@ -21,7 +21,7 @@
 | the dark theme and darker in the light one, which is what keeps a panel
 | reading as a panel rather than as a hole.
 Palette =>
-    emit Get { key = "ui:theme" } to store get chosen
+    send Get { key = "ui:theme" } to store get chosen
     if chosen.value = "light"
         return Colours {
             bg = "#ffffff"

@@ -213,7 +213,7 @@ UiButton { label ∈ Any, click ∈ Any, kind ∈ Any } =>
 | A button that is only an icon: `label` is what a screen reader says and
 | what a pointer's tooltip shows.
 UiIconButton { icon ∈ String ∪ Null, label ∈ Any, click ∈ Any, kind ∈ Any } =>
-    emit UiIcon { name = icon } to this get drawn
+    send UiIcon { name = icon } to this get drawn
     class = "ui-icon-button"
     if kind ∈ String and kind ≠ "", class = "ui-icon-button " + kind
     on = {}
@@ -223,7 +223,7 @@ UiIconButton { icon ∈ String ∪ Null, label ∈ Any, click ∈ Any, kind ∈ 
 | Every delete is this: a quiet bin. It never deletes; its press opens a
 | `UiConfirmPopup` (owner, 2026-10-02).
 UiDeleteButton { label ∈ Any, click ∈ Any } =>
-    emit UiIconButton { icon = "bin", label = label, click = click, kind = "quiet delete" } to this get drawn
+    send UiIconButton { icon = "bin", label = label, click = click, kind = "quiet delete" } to this get drawn
     return drawn
 
 | ── Choosing ───────────────────────────────────────────
@@ -256,7 +256,7 @@ UiTabBar { items ∈ Array of { label ∈ String, click ∈ Any, picked ∈ Any,
         if item.picked = true, attrs = attrs + { "aria-current" = "page" }
         parts ∈ Array of Any = []
         if item.icon ∈ String and item.icon ≠ ""
-            emit UiIcon { name = item.icon } to this get drawn
+            send UiIcon { name = item.icon } to this get drawn
             parts += [drawn.value]
         if item.dot = true
             parts += [{ tag = "span", attrs = { class = "ui-tabbar-dot", "aria-hidden" = "true" }, children = [] }]
@@ -352,12 +352,12 @@ UiEmptyState { title ∈ Any, text ∈ Any, action ∈ Any } =>
 | `icon` a `UiIcon` name or an element. On a page inside `UiChoices`; in a
 | sheet as it is. Two to five; more is a list to pick from.
 UiChoiceRow { items ∈ Array of UiEntry, label ∈ Any } =>
-    emit UiIcon { name = "check" } to this get tick
+    send UiIcon { name = "check" } to this get tick
     choices = []
     loop item over items
         shown = item.icon
         if shown ∈ String
-            emit UiIcon { name = shown } to this get drawn
+            send UiIcon { name = shown } to this get drawn
             shown = drawn.value
         round = [shown]
         class = "ui-choice"
@@ -377,7 +377,7 @@ UiChoiceRow { items ∈ Array of UiEntry, label ∈ Any } =>
 | right (`note`: "on all your devices"), its choices open in it, and what
 | needs saying under them (`hint`). A tap sets it and it saves itself.
 UiChoices { title ∈ Any, note ∈ Any, items ∈ Array of UiEntry, hint ∈ Any } =>
-    emit UiChoiceRow { items = items, label = title } to this get row
+    send UiChoiceRow { items = items, label = title } to this get row
     head = [{ tag = "span", attrs = { class = "ui-choices-title" }, children = [title] }]
     if note ∈ String and note ≠ "", head += [{ tag = "span", attrs = { class = "ui-choices-note" }, children = [note] }]
     parts = [{ tag = "div", attrs = { class = "ui-choices-head" }, children = head }, row.value]
@@ -390,7 +390,7 @@ UiChoices { title ∈ Any, note ∈ Any, items ∈ Array of UiEntry, hint ∈ An
 UiWideAction { icon ∈ Any, label ∈ Any, click ∈ Any } =>
     parts = []
     if icon ∈ String and icon ≠ ""
-        emit UiIcon { name = icon } to this get drawn
+        send UiIcon { name = icon } to this get drawn
         parts += [drawn.value]
     parts += [{ tag = "span", children = [label] }]
     on = {}
@@ -435,7 +435,7 @@ UiDialog { title ∈ Any, body ∈ Array, foot ∈ Array, close ∈ Any } =>
 UiConfirmPopup { title ∈ Any, subject ∈ Any, note ∈ Any, yes ∈ Any, yes_click ∈ Any, no ∈ Any, refs ∈ Array of UiEntry ∪ Null, icon ∈ Any } =>
     sign = "check"
     if icon ∈ String and icon ≠ "", sign = icon
-    emit UiIcon { name = sign } to this get drawn_sign
+    send UiIcon { name = sign } to this get drawn_sign
     head = [{ tag = "h2", attrs = { class = "ui-ask-title" }, children = [title] }]
     if subject ∈ String and subject ≠ "", head += [{ tag = "p", attrs = { class = "ui-ask-subject" }, children = [subject] }]
     if note ∈ String and note ≠ "", head += [{ tag = "p", attrs = { class = "ui-ask-note" }, children = [note] }]
@@ -624,7 +624,7 @@ UiToast { text ∈ Any, tone ∈ Any } =>
 | The quiet "⋯" that opens a menu, To Do's: round, its dots bold, filled
 | while its menu is open. `open` says whether its menu is shown.
 UiMenuButton { label ∈ Any, open ∈ Any, click ∈ Any } =>
-    emit UiIcon { name = "more" } to this get dots
+    send UiIcon { name = "more" } to this get dots
     expanded = "false"
     if open = true, expanded = "true"
     on = {}
@@ -645,7 +645,7 @@ UiMenu { label ∈ Any, items ∈ Array of UiEntry, close ∈ Any, place ∈ Any
         if item.danger = true, class = "ui-menu-item danger"
         parts = []
         if item.icon ∈ String and item.icon ≠ ""
-            emit UiIcon { name = item.icon } to this get drawn
+            send UiIcon { name = item.icon } to this get drawn
             parts += [drawn.value]
         parts += [{ tag = "span", children = [item.label] }]
         on = {}
@@ -667,7 +667,7 @@ UiMenu { label ∈ Any, items ∈ Array of UiEntry, close ∈ Any, place ∈ Any
 UiAddButton { label ∈ Any, icon ∈ Any, click ∈ Any } =>
     parts = []
     if icon ∈ String and icon ≠ ""
-        emit UiIcon { name = icon } to this get drawn
+        send UiIcon { name = icon } to this get drawn
         parts += [drawn.value]
     parts += [label]
     on = {}
@@ -678,7 +678,7 @@ UiAddButton { label ∈ Any, icon ∈ Any, click ∈ Any } =>
 | an × while something is typed. `change` gets the value as typed;
 | `clear` is the ×'s press.
 UiSearchField { value ∈ Any, placeholder ∈ Any, label ∈ Any, change ∈ Any, clear ∈ Any } =>
-    emit UiIcon { name = "search" } to this get glass
+    send UiIcon { name = "search" } to this get glass
     attrs = { class = "ui-search-input", type = "search", autocomplete = "off", spellcheck = "false" }
     if value ≠ null, attrs = attrs + { value = "$value" }
     if placeholder ∈ String, attrs = attrs + { placeholder = placeholder }
@@ -687,7 +687,7 @@ UiSearchField { value ∈ Any, placeholder ∈ Any, label ∈ Any, change ∈ An
     if change ≠ null, on = { input = change }
     parts = [glass.value, { tag = "input", attrs = attrs, on = on, children = [] }]
     if value ∈ String and value ≠ "" and clear ≠ null
-        emit UiIconButton { icon = "close", label = "Clear search", click = clear, kind = "quiet" } to this get x
+        send UiIconButton { icon = "close", label = "Clear search", click = clear, kind = "quiet" } to this get x
         parts += [x.value]
     return Node { value = { tag = "div", attrs = { class = "ui-search" }, children = parts } }
 
@@ -738,7 +738,7 @@ UiListRow { lead ∈ Any, text ∈ Any, note ∈ Any, trail ∈ Any, click ∈ A
 
 | The list's last row when it is how one is added ("+ Add a subtask").
 UiListAdd { label ∈ Any, click ∈ Any } =>
-    emit UiIcon { name = "plus" } to this get plus
+    send UiIcon { name = "plus" } to this get plus
     on = {}
     if click ≠ null, on = { click = click }
     return Node { value = { tag = "button", attrs = { class = "ui-row ui-row-add", type = "button" }, on = on, children = [{ tag = "span", attrs = { class = "ui-row-lead" }, children = [plus.value] }, { tag = "span", attrs = { class = "ui-row-text" }, children = [label] }] } }
@@ -846,7 +846,7 @@ UiItemCard { lead ∈ Any, title ∈ Any, meta ∈ Any, stripe ∈ Any, trail �
     parts = []
     shown = lead
     if lead ∈ String
-        emit UiIcon { name = lead } to this get drawn
+        send UiIcon { name = lead } to this get drawn
         if drawn.value.tag = "svg", shown = drawn.value
     if lead ≠ null, parts += [{ tag = "span", attrs = { class = "ui-item-lead", "aria-hidden" = "true" }, children = [shown] }]
     words = [{ tag = "span", attrs = { class = "ui-item-title" }, children = [title] }]
@@ -869,7 +869,7 @@ UiFab { label ∈ Any, open ∈ Any, click ∈ Any } =>
     if open = true
         icon = "close"
         expanded = "true"
-    emit UiIcon { name = icon } to this get drawn
+    send UiIcon { name = icon } to this get drawn
     on = {}
     if click ≠ null, on = { click = click }
     return Node { value = { tag = "button", attrs = { class = "ui-fab", type = "button", "aria-label" = label, title = label, "aria-expanded" = expanded }, on = on, children = [drawn.value] } }
@@ -881,7 +881,7 @@ UiDial { label ∈ Any, items ∈ Array of UiEntry, close ∈ Any } =>
     loop item over items
         parts = []
         if item.icon ∈ String and item.icon ≠ ""
-            emit UiIcon { name = item.icon } to this get drawn
+            send UiIcon { name = item.icon } to this get drawn
             parts += [drawn.value]
         parts += [{ tag = "span", children = [item.label] }]
         on = {}
@@ -1007,8 +1007,8 @@ UiPage { children ∈ Array } =>
 | Every rule the classes above need, in the reader's theme. Asked on every
 | draw, like `Palette`, so a theme chosen in the shell follows at once.
 UiBaseStyles =>
-    emit Palette to this get c
-    emit Metrics to this get m
+    send Palette to this get c
+    send Metrics to this get m
     focus = "2px solid " + c.accent
     return Node {
         value = {

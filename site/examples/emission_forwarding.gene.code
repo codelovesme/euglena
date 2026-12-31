@@ -3,7 +3,7 @@
 | one handler here serves every organelle that pushes them.
 
 Log { source, level, message, … } =>
-    emit Print { value = "[$source] $message\n" } to logger
+    send Print { value = "[$source] $message\n" } to logger
 
 Exception { source, message, … } =>
-    emit Print { value = "[EXCEPTION:$source] $message\n" } to logger
+    send Print { value = "[EXCEPTION:$source] $message\n" } to logger

@@ -177,7 +177,7 @@ pub fn generate_main_code(
     // Except a stand-in one (`"hosted": "membrane"`), which is not known until
     // the application runs and finds out whether it is being held. That one
     // links from inside a handler instead, and binds an *address* under the
-    // same alias — which `emit` accepts, so the setup line below and every
+    // same alias — which `send` accepts, so the setup line below and every
     // gene reading the alias stay exactly as they were.
     let mut picks = Vec::new();
     for (alias, entry) in &manifest.organelles {
@@ -192,7 +192,7 @@ pub fn generate_main_code(
                 let alone = organelle_runtime_path(project_root, entry.reference())?;
                 let held = organelle_runtime_path(project_root, stand_in)?;
                 picks.push(format!(
-                    "emit {PICK_PARTICLE} {{ alone = \"{alone}\", held = \"{held}\" }} \
+                    "send {PICK_PARTICLE} {{ alone = \"{alone}\", held = \"{held}\" }} \
                      to this get _pick_{alias}\n{alias} = _pick_{alias}.organelle"
                 ));
             }
@@ -212,7 +212,7 @@ pub fn generate_main_code(
         lines.push(String::new());
     }
 
-    // Setup particles — for each organelle carrying a `config` block, emit
+    // Setup particles — for each organelle carrying a `config` block, send
     // the particle its module declares as `setup` (`Config`, `Listen`, …)
     // with the block's fields. The result is captured so a gene can check it
     // (`_cfg_<alias> ∈ Exception`), and asked about where it is sent, so an
@@ -272,7 +272,7 @@ pub fn generate_main_code(
     let env = reads.env_alias.clone().unwrap_or_default();
     if let (Some(file), false) = (&held_file, reads.lines.is_empty()) {
         lines.push(format!(
-            "emit Config {{ file = {} }} to {env} get _env_file",
+            "send Config {{ file = {} }} to {env} get _env_file",
             format_config_value(&serde_json::Value::String(file.clone()))
         ));
     }
@@ -345,7 +345,7 @@ pub fn generate_main_code(
 
     // Boot particle.
     lines.push(format!(
-        "emit EuglenaHasBeenBorn {{ cell_name = \"{}\" }} to this",
+        "send EuglenaHasBeenBorn {{ cell_name = \"{}\" }} to this",
         manifest.name
     ));
     lines.push(String::new());
@@ -427,7 +427,7 @@ fn plasmid_hosting(
     for alias in &reachable {
         lines.push(format!("    if _plasmid_name = \"{alias}\""));
         lines.push(format!(
-            "        emit _plasmid_particle to {alias} get _plasmid_answer"
+            "        send _plasmid_particle to {alias} get _plasmid_answer"
         ));
         lines.push("        return _plasmid_answer".to_string());
     }
@@ -511,7 +511,7 @@ const PICK_PARTICLE: &str = "EuglenaPickOrganelle";
 fn pick_handler() -> String {
     format!(
         "{PICK_PARTICLE} {{ alone, held }} => {{\n    \
-         emit Linked to core get _where\n    \
+         send Linked to core get _where\n    \
          if _where.value {{\n        \
          link held as _held_organelle\n        \
          return EuglenaOrganellePicked {{ organelle = _held_organelle }}\n    \
@@ -614,25 +614,25 @@ impl EnvReads {
             let read = format!("_env_read_{name}");
             if self.lenient {
                 self.lines.push(format!(
-                    "emit Get {{ name = \"{name}\", default = \"\" }} to {ENV_ALIAS_SLOT} get {read}"
+                    "send Get {{ name = \"{name}\", default = \"\" }} to {ENV_ALIAS_SLOT} get {read}"
                 ));
             } else {
                 // A failure nobody takes ends the program without a word, so
                 // what is not set is said here, and the program ends badly.
                 self.lines.extend([
-                    format!("emit Require {{ name = \"{name}\" }} to {ENV_ALIAS_SLOT} get {read}"),
+                    format!("send Require {{ name = \"{name}\" }} to {ENV_ALIAS_SLOT} get {read}"),
                     format!("if {read} ∈ Exception"),
                 ]);
                 if let Some(console) = &self.console {
-                    let said = format!("    emit Print {{ value = {read}.message }} to {console}");
+                    let said = format!("    send Print {{ value = {read}.message }} to {console}");
                     self.lines.push(said);
                 }
                 self.lines
-                    .push("    emit Exit { code = 1 } to core".to_string());
+                    .push("    send Exit { code = 1 } to core".to_string());
             }
             self.lines.extend([
                 format!("{value} ∈ Number ∪ String = {read}.value as String"),
-                format!("emit Get {{ name = \"{name}\", default = 0 }} to {ENV_ALIAS_SLOT} get _env_number_{name}"),
+                format!("send Get {{ name = \"{name}\", default = 0 }} to {ENV_ALIAS_SLOT} get _env_number_{name}"),
                 // Only a value that is there and is a number becomes one.
                 format!(
                     "if _env_number_{name} ∉ Exception and _env_number_{name}.found, {value} = _env_number_{name}.value as Number"
@@ -748,21 +748,21 @@ fn generate_runtime_setup_line(
     reads: &mut EnvReads,
 ) -> String {
     if fields.is_empty() {
-        return asked(target, format!("emit {setup} {{}} to {target}"));
+        return asked(target, format!("send {setup} {{}} to {target}"));
     }
     let field_str: Vec<String> = fields
         .iter()
         .map(|(k, v)| format!("{} = {}", k, format_runtime_value(v, reads)))
         .collect();
     let fields = field_str.join(", ");
-    asked(target, format!("emit {setup} {{ {fields} }} to {target}"))
+    asked(target, format!("send {setup} {{ {fields} }} to {target}"))
 }
 
-/// `emit` with its answer kept, and the question about a failure under it:
+/// `send` with its answer kept, and the question about a failure under it:
 /// without one the program would end there, and with it the application runs
 /// and each call to that organelle says what is wrong.
-fn asked(target: &str, emit: String) -> String {
-    format!("{emit} get _cfg_{target}\nif _cfg_{target} ∈ Exception, _failed_{target} = _cfg_{target}.message")
+fn asked(target: &str, sent: String) -> String {
+    format!("{sent} get _cfg_{target}\nif _cfg_{target} ∈ Exception, _failed_{target} = _cfg_{target}.message")
 }
 
 fn format_config_value(v: &serde_json::Value) -> String {
@@ -788,7 +788,7 @@ fn format_config_value(v: &serde_json::Value) -> String {
     }
 }
 
-/// `emit <Setup> { … } to <alias> get _cfg_<alias>` — the setup particle
+/// `send <Setup> { … } to <alias> get _cfg_<alias>` — the setup particle
 /// (`Config`, `Listen`, …) is unqualified, since dispatch is per-recipient
 /// (`to <alias>`), which already disambiguates.
 fn generate_setup_line(
@@ -797,14 +797,14 @@ fn generate_setup_line(
     fields: &serde_json::Map<String, serde_json::Value>,
 ) -> String {
     if fields.is_empty() {
-        asked(target, format!("emit {setup} {{}} to {target}"))
+        asked(target, format!("send {setup} {{}} to {target}"))
     } else {
         let field_str: Vec<String> = fields
             .iter()
             .map(|(k, v)| format!("{} = {}", k, format_config_value(v)))
             .collect();
         let fields = field_str.join(", ");
-        asked(target, format!("emit {setup} {{ {fields} }} to {target}"))
+        asked(target, format!("send {setup} {{ {fields} }} to {target}"))
     }
 }
 
@@ -992,7 +992,7 @@ mod tests {
         assert!(content.contains("    if _plasmid_name = \"push\", return Offered"));
         assert!(content.contains("    if _plasmid_name = \"store\", return Offered"));
         assert!(!content.contains("\"plasmid\", return Offered"));
-        assert!(content.contains("        emit _plasmid_particle to push get _plasmid_answer"));
+        assert!(content.contains("        send _plasmid_particle to push get _plasmid_answer"));
 
         // An application answering `Offer` itself keeps its own say.
         fs::create_dir_all(root.join("src")).unwrap();
@@ -1016,7 +1016,7 @@ mod tests {
         let m = make_manifest("my-app", &[]);
         let root = tmp_root("no_org_no_gene");
         let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
-        assert!(content.contains("emit EuglenaHasBeenBorn { cell_name = \"my-app\" } to this"));
+        assert!(content.contains("send EuglenaHasBeenBorn { cell_name = \"my-app\" } to this"));
         assert!(!content.contains("link"));
         assert!(content.starts_with(GENERATED_HEADER));
         assert!(GENERATED_HEADER.starts_with("|"));
@@ -1041,7 +1041,7 @@ mod tests {
         assert!(content.contains("link \"organelles/storage.so\" as storage"));
         assert!(content.contains("link \"src/state_loader.gene.code\""));
         assert!(content.contains("link \"src/todo_actions.gene.code\""));
-        assert!(content.contains("emit EuglenaHasBeenBorn { cell_name = \"todo\" } to this"));
+        assert!(content.contains("send EuglenaHasBeenBorn { cell_name = \"todo\" } to this"));
     }
 
     #[test]
@@ -1163,12 +1163,12 @@ mod tests {
             "a stand-in organelle must not be linked before the choice:\n{content}"
         );
         assert!(content.contains("EuglenaPickOrganelle { alone, held } =>"));
-        assert!(content.contains("emit Linked to core get _where"));
+        assert!(content.contains("send Linked to core get _where"));
         // Absolute, and the file the lockfile pins — the tidy spelling is
         // the loader's trick, and a runtime `link` does not get it.
         assert!(
             content.contains(&format!(
-            "emit EuglenaPickOrganelle {{ alone = \"{}\", held = \"{}\" }} to this get _pick_net",
+            "send EuglenaPickOrganelle {{ alone = \"{}\", held = \"{}\" }} to this get _pick_net",
             installed[0].display(),
             installed[1].display()
         )),
@@ -1178,11 +1178,11 @@ mod tests {
 
         // And the alias is still the alias: one config block, emitted to the
         // name, whichever organelle ended up behind it.
-        assert!(content.contains("emit Config { port = \"8080\" } to net get _cfg_net"));
+        assert!(content.contains("send Config { port = \"8080\" } to net get _cfg_net"));
 
         // The choice has to be made before anything is emitted to the name.
         let pick = content.find("net = _pick_net.organelle").unwrap();
-        let cfg = content.find("emit Config").unwrap();
+        let cfg = content.find("send Config").unwrap();
         assert!(
             pick < cfg,
             "the organelle is configured before it exists:\n{content}"
@@ -1261,7 +1261,7 @@ mod tests {
         let body = body_of(&content).expect("a stamped entry has a body");
         assert_eq!(sha256::hex(body.as_bytes()), stamp.body_sha256);
         // The stamp digests the body, not itself: the code lives below it.
-        assert!(body.contains("emit EuglenaHasBeenBorn"));
+        assert!(body.contains("send EuglenaHasBeenBorn"));
         assert!(!body.contains(STAMP_PREFIX));
     }
 
@@ -1458,12 +1458,12 @@ mod tests {
         // and stops the program at start when it is unset.
         assert_eq!(
             content
-                .matches("emit Require { name = \"STAGING_SECRET\" } to vars")
+                .matches("send Require { name = \"STAGING_SECRET\" } to vars")
                 .count(),
             1
         );
         assert!(content.contains(
-            "get _env_read_STAGING_SECRET\nif _env_read_STAGING_SECRET ∈ Exception\n    emit Exit { code = 1 } to core\n"
+            "get _env_read_STAGING_SECRET\nif _env_read_STAGING_SECRET ∈ Exception\n    send Exit { code = 1 } to core\n"
         ), "{content}");
         assert!(
             content.contains(
@@ -1474,10 +1474,10 @@ mod tests {
         // A whole value that is one variable keeps its kind; text around
         // variables makes text; a literal stays a literal.
         assert!(content.contains(
-            "emit Config { issuer = \"\" + \"https://\" + _env_STAGING_HOST + \":\" + _env_STAGING_PORT + \"/id\", secret = _env_STAGING_SECRET, ttl = 60 } to auth get _cfg_auth"
+            "send Config { issuer = \"\" + \"https://\" + _env_STAGING_HOST + \":\" + _env_STAGING_PORT + \"/id\", secret = _env_STAGING_SECRET, ttl = 60 } to auth get _cfg_auth"
         ), "{content}");
         // The reads come before the setup line that uses them.
-        assert!(content.find("emit Require").unwrap() < content.find("emit Config").unwrap());
+        assert!(content.find("send Require").unwrap() < content.find("send Config").unwrap());
     }
 
     #[test]
@@ -1488,7 +1488,7 @@ mod tests {
         let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
         std::env::remove_var("BAKED_SECRET");
         assert!(content.contains("secret = \"baked\""), "{content}");
-        assert!(!content.contains("emit Require"), "{content}");
+        assert!(!content.contains("send Require"), "{content}");
     }
 
     /// `env_app` with its env pinned at a version that takes `Config`.
@@ -1523,16 +1523,16 @@ mod tests {
             .join(".env")
             .display()
             .to_string();
-        let config = format!("emit Config {{ file = \"{file}\" }} to vars get _env_file");
+        let config = format!("send Config {{ file = \"{file}\" }} to vars get _env_file");
         assert!(content.contains(&config), "{content}");
         // Pointed at the file before anything is read from it.
-        assert!(content.find(&config).unwrap() < content.find("emit Get").unwrap());
+        assert!(content.find(&config).unwrap() < content.find("send Get").unwrap());
         assert!(content.contains("secret = _env_HELD_SECRET"), "{content}");
         // Unset reads as "", as the baked entry did, instead of stopping the
         // host's start.
-        assert!(!content.contains("emit Require"), "{content}");
+        assert!(!content.contains("send Require"), "{content}");
         assert!(content.contains(
-            "emit Get { name = \"HELD_SECRET\", default = \"\" } to vars get _env_read_HELD_SECRET"
+            "send Get { name = \"HELD_SECRET\", default = \"\" } to vars get _env_read_HELD_SECRET"
         ), "{content}");
     }
 
@@ -1582,7 +1582,7 @@ mod tests {
         let mut m = held_app(&root, "NOENVHELD");
         m.organelles.remove("vars");
         let content = generate_main_code(&m, &[], &root, EnvMode::Held).unwrap();
-        assert!(!content.contains("emit Require"), "{content}");
+        assert!(!content.contains("send Require"), "{content}");
     }
 
     #[test]
@@ -1610,7 +1610,7 @@ mod tests {
         );
         let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
         assert!(content.contains("link \"jwt.so\" as auth"));
-        assert!(content.contains("emit Config { secret = \"sh\" } to auth get _cfg_auth"));
+        assert!(content.contains("send Config { secret = \"sh\" } to auth get _cfg_auth"));
     }
 
     #[test]
@@ -1628,7 +1628,7 @@ mod tests {
             full("http_server", serde_json::json!({ "port": 9800 }), None),
         );
         let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
-        assert!(content.contains("emit Config { port = 9800 } to srv get _cfg_srv"));
+        assert!(content.contains("send Config { port = 9800 } to srv get _cfg_srv"));
     }
 
     #[test]
@@ -1642,7 +1642,7 @@ mod tests {
         .unwrap();
         let m = one("app", "files", full("fs", serde_json::json!({}), None));
         let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
-        assert!(content.contains("emit Config {} to files get _cfg_files"));
+        assert!(content.contains("send Config {} to files get _cfg_files"));
     }
 
     #[test]
@@ -1688,7 +1688,7 @@ mod tests {
             ),
         );
         let content = generate_main_code(&with_setup, &[], &root, EnvMode::Baked).unwrap();
-        assert!(content.contains("emit Init { k = 1 } to x get _cfg_x"));
+        assert!(content.contains("send Init { k = 1 } to x get _cfg_x"));
     }
 
     #[test]
@@ -1714,7 +1714,7 @@ mod tests {
         let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
         assert!(content.contains("link \"organelles/console.so\" as logger"));
         assert!(!content.contains("_cfg_"));
-        assert!(!content.contains("emit Config"));
+        assert!(!content.contains("send Config"));
     }
 
     #[test]
@@ -1745,7 +1745,7 @@ mod tests {
         .unwrap();
         write_main_code(&root, EnvMode::Baked).unwrap();
         let content = fs::read_to_string(root.join("main.code")).unwrap();
-        assert!(content.contains("emit EuglenaHasBeenBorn { cell_name = \"x\" } to this"));
+        assert!(content.contains("send EuglenaHasBeenBorn { cell_name = \"x\" } to this"));
         assert!(!content.contains("old content"));
     }
 }

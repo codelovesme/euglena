@@ -8,6 +8,6 @@ Request { method, path, … } =>
         return Response { status = 200, body = "ok" }
     return Response { status = 404, body = "not found" }
 
-emit Config { port = 8080 } to server
-emit Listen to server
+send Config { port = 8080 } to server
+send Listen to server
 loop, assert true

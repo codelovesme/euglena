@@ -32,8 +32,8 @@
 |
 | so asking is two lines in the application:
 |
-|   emit AccessRequest { app = "feedback", classes = [...], token = held } to this get request
-|   emit Send { particle = request.particle } to auth
+|   send AccessRequest { app = "feedback", classes = [...], token = held } to this get request
+|   send Send { particle = request.particle } to auth
 |
 | and one is the application's to write, which this gene calls when the
 | answer arrives:
@@ -64,7 +64,7 @@ AccessAnswer { app ∈ Any, items ∈ Array of AccessItem ∪ Null, … } =>
     if items = null
         return AccessNoted
     access_items = items
-    emit AccessChanged to this
+    send AccessChanged to this
     return AccessNoted
 
 AccessOf { class ∈ String } =>

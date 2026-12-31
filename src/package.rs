@@ -240,7 +240,7 @@ fn trigger(t: &Value) -> Result<(), String> {
 /// What the parsed source says about itself, from `code handlers`.
 #[derive(Debug, Clone, Default)]
 pub struct Derived {
-    /// Every name an emit reaches.
+    /// Every name a `send` reaches.
     pub emits: Option<Vec<String>>,
     /// Aliases the source links itself.
     pub linked: Vec<String>,
@@ -533,7 +533,7 @@ fn describe_cli(
 mod tests {
     use super::*;
 
-    const SOURCE: &str = "Remind { text } =>\n    emit Notify { message = text } to push get sent\n    return sent\n";
+    const SOURCE: &str = "Remind { text } =>\n    send Notify { message = text } to push get sent\n    return sent\n";
 
     fn derived() -> Derived {
         Derived::from_catalog(&json!({

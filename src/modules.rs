@@ -205,7 +205,7 @@ fn install_one(name: &str, gene: bool, alias: Option<&str>) {
 
     let declare: Option<String> = match alias {
         Some(alias) => match module_of_alias(&json, alias) {
-            // An alias is a name in the app: every `emit ... to <alias>`
+            // An alias is a name in the app: every `send ... to <alias>`
             // means it. Quietly pointing it at a different module would
             // change what all of them do.
             Some(existing) if existing != name => {
@@ -621,7 +621,7 @@ mod tests {
     /// module already declared (then adding another entry would be adding a
     /// second organelle, which nobody meant), and is this alias already
     /// taken by something else (then repointing it would quietly change what
-    /// every `emit ... to <alias>` does).
+    /// every `send ... to <alias>` does).
     #[test]
     fn the_manifest_answers_both_questions_install_asks() {
         let json = manifest(

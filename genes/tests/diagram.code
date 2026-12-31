@@ -10,7 +10,7 @@ type Holder = { children ∈ Array, … }
 Palette =>
     return Colours { bg = "#fff", panel = "#eee", line = "#ccc", fg = "#000", muted = "#666", health = "#0a0", health_soft = "#efe", danger = "#a00", danger_soft = "#fee" }
 
-emit DiagramFlow { steps = [
+send DiagramFlow { steps = [
     { label = "fetch", ms = 4000, ok = true, count = 90 }
     { label = "filter", ms = 20, ok = true, count = 26 }
     { label = "value", ms = 65000, ok = false, note = "the model did not answer" }

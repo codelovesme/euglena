@@ -4,7 +4,7 @@
 |
 | An application asks:
 |
-|   emit DiagramFlow { steps = [ { label, ms, ok, note } … ] } to this get d
+|   send DiagramFlow { steps = [ { label, ms, ok, note } … ] } to this get d
 |
 | and puts `d.value` (a node) into its tree, and merges `d.styles` into the
 | `styles` of its Render once. Each step is a box: the label, the duration
@@ -28,7 +28,7 @@
 type DiagramStep = { label ∈ Any, ms ∈ Any, ok ∈ Any, note ∈ Any, count ∈ Any, … }
 
 DiagramFlow { steps ∈ Array of DiagramStep ∪ Null } =>
-    emit Palette to this get c
+    send Palette to this get c
     | The longest step sets the scale; the rest are its fractions, with a
     | floor so a two-millisecond step is still a box a finger can find.
     longest = 0
@@ -46,10 +46,10 @@ DiagramFlow { steps ∈ Array of DiagramStep ∪ Null } =>
         loop i, step over steps
             if i > 0
                 boxes += [{ tag = "span", attrs = { class = "diagram-arrow", "aria-hidden" = "true" }, children = ["→"] }]
-            emit DiagramBox { step = step, longest = longest } to this get box
+            send DiagramBox { step = step, longest = longest } to this get box
             boxes += [box.value]
 
-    emit DiagramSaid { ms = total } to this get took
+    send DiagramSaid { ms = total } to this get took
     return Node {
         value = {
             tag = "div"
@@ -83,7 +83,7 @@ DiagramBox { step ∈ DiagramStep, longest ∈ Number } =>
     if step.label ∈ String, label = step.label
     attrs = { class = klass, style = "flex-basis: " + width + "rem" }
     if step.note ∈ String and step.note ≠ "", attrs = attrs + { title = step.note }
-    emit DiagramSaid { ms = ms } to this get took
+    send DiagramSaid { ms = ms } to this get took
     lines = [
         { tag = "span", attrs = { class = "diagram-label" }, children = [label] }
         { tag = "span", attrs = { class = "diagram-ms" }, children = [took.text] }
@@ -98,10 +98,10 @@ DiagramBox { step ∈ DiagramStep, longest ∈ Number } =>
 DiagramSaid { ms ∈ Number } =>
     if ms < 1000
         return Said { text = "$ms ms" }
-    emit DiagramWhole { value = ms, by = 1000 } to this get s
+    send DiagramWhole { value = ms, by = 1000 } to this get s
     if s.value < 60
         return Said { text = "$s.value s" }
-    emit DiagramWhole { value = s.value, by = 60 } to this get m
+    send DiagramWhole { value = s.value, by = 60 } to this get m
     return Said { text = "$m.value min" }
 
 | The whole number of `by`s in `value`, by counting — no floor in the
