@@ -2,7 +2,7 @@
 | everybody has counted, every special move, every way a game ends, and a
 | whole recorded game.
 
-link "support/strings.so" as strs
+link "support/chess_strings.so" as strs
 link "../chess.gene.code"
 
 | How many positions there are after `depth` moves.
