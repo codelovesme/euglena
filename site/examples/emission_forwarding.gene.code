@@ -1,9 +1,10 @@
-| Emission handlers react to what organelles say back — Log and Exception
-| are common vocabulary (see the language README's "Common particles"), so
-| one handler here serves every organelle that pushes them.
+| Handlers for what organelles say on their own. Log and Exception are common
+| vocabulary, so one handler here serves every organelle that pushes them.
 
-Log { source, level, message, … } =>
-    send Print { value = "[$source] $message\n" } to logger
+Log { source ∈ String, message ∈ String, … } =>
+    send Print { value = "[$source] $message" } to logger
+    return Noted
 
-Exception { source, message, … } =>
-    send Print { value = "[EXCEPTION:$source] $message\n" } to logger
+Exception { message ∈ String, … } =>
+    send Print { value = "[failed] $message" } to logger
+    return Noted

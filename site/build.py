@@ -8,12 +8,13 @@ JSON array into the __EXAMPLES__ placeholder in site/index.html.
 
 Unlike the code-language site there is no test-fixture corpus to mine: the
 snippets ARE the content, curated to show one concept each. Descriptions
-come from each file's first `--` comment line (the Code language's comment
+are the first sentence of each file's leading `|` comment (Code's comment
 marker), truncated to keep cards tidy.
 
 Usage: build.py <repo-root> <dist-dir>
 """
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -37,16 +38,15 @@ def category_for(name: str) -> str:
     return DEFAULT_CATEGORY
 
 
-def first_comment(source: str) -> str:
-    """The file's first `--` comment line, stripped — the author's own
-    one-line explanation of the concept."""
+def first_sentence(source: str) -> str:
+    """The first sentence of the file's leading `|` comment: the author's
+    own summary."""
+    said = []
     for line in source.splitlines():
-        s = line.strip()
-        if s.startswith("--"):
-            text = s[2:].strip()
-            if text:
-                return text
-    return ""
+        if not line.startswith("|"):
+            break
+        said.append(line[1:].strip())
+    return re.split(r"(?<=[.:;]) ", " ".join(said), maxsplit=1)[0].rstrip(".:;")
 
 
 def truncate(text: str, limit: int = 110) -> str:
@@ -81,7 +81,7 @@ def main() -> None:
                 "name": stem,
                 "display": stem + ext,
                 "category": category_for(stem),
-                "description": truncate(first_comment(source)),
+                "description": truncate(first_sentence(source)),
                 "code": source,
             }
         )

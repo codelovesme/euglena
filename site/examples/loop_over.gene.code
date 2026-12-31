@@ -1,4 +1,4 @@
-| loop … over … walks arrays; no while, no index bookkeeping.
+| loop … over … walks a list; no index to keep.
 
 nums = [1, 2, 3, 4]
 doubled = []

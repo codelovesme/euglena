@@ -408,7 +408,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1"/></svg>
         </div>
         <h3>Gene</h3>
-        <p>A <code>.gene.code</code> file of typed particle handlers — <code>Ping {} =&gt; { … }</code>. Every gene in <code>src/</code> is linked into the cell automatically.</p>
+        <p>A <code>.gene.code</code> file of typed particle handlers — <code>Ping =&gt; return Pong</code>. Every gene in <code>src/</code> is linked into the cell automatically.</p>
       </div>
       <div class="feat reveal">
         <div class="ico" style="background:rgba(244,114,182,0.1); color:var(--pink)">
@@ -422,14 +422,14 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>
         </div>
         <h3>Particle</h3>
-        <p>The unit of message passing — a typed record like <code>store.Fetch { key = "…" }</code>. Cells emit particles to organelles and to themselves.</p>
+        <p>The unit of message passing — a typed record like <code>Find { collection = "users" }</code>. A cell sends particles to its organelles and to itself, and tells who cares with <code>emit</code>.</p>
       </div>
       <div class="feat reveal">
         <div class="ico" style="background:rgba(134,239,172,0.1); color:var(--green)">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10l-5 3.4L16.2 20 12 16.4 7.8 20 9 13.4 4 10l6.1-1.2z"/></svg>
         </div>
         <h3>Config</h3>
-        <p>An organelle&#39;s config is declared under <code>organelles.&lt;alias&gt;.config</code> in <code>manifest.json</code>, with <code>${ENV}</code> interpolation for secrets. euglena emits it as the particle the module names for its setup — <code>Config</code>, or <code>Listen</code> for http_server.</p>
+        <p>An organelle&#39;s config is declared under <code>organelles.&lt;alias&gt;.config</code> in <code>manifest.json</code>, with <code>${ENV}</code> interpolation for secrets. euglena sends it as the particle the module names for its setup, <code>Config</code> for most.</p>
       </div>
       <div class="feat reveal">
         <div class="ico" style="background:rgba(107,115,133,0.15); color:var(--muted)">
@@ -474,7 +474,7 @@
       <b>Platform:</b> the <code>euglena</code> and <code>code</code> binaries
       <code>cdlvsm</code> installs are <b>Linux&nbsp;x86_64</b>, for now. From
       source it's <code>cargo build --release</code>, with a <code>code</code>
-      &ge;&nbsp;1.1.0 on <code>PATH</code>.
+      &ge;&nbsp;3.0.0 on <code>PATH</code>.
     </p>
   </section>
 
@@ -571,7 +571,7 @@
   /* ---------- syntax highlighting ---------- */
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const TOKEN_RE =
-    /(-> [^\n]*)|("(?:[^"\\]|\\.)*")|(\b\d+(?:\.\d+)?\b)|\b(if|loop|over|break|assert|link|as|type|private|is|not|this|base|return|in|with|yield|fold|by|and|or|get|emit|to)\b|\b(true|false|null)\b|([A-Z][A-Za-z0-9_]*)(?=\s*\{)/g;
+    /(^[ \t]*\|(?: [^\n]*)?$| \| [^\n]*)|("(?:[^"\\]|\\.)*")|(\b\d+(?:\.\d+)?\b)|\b(if|loop|over|break|continue|assert|link|as|type|private|not|this|base|core|return|and|or|get|send|emit|to)\b|\b(true|false|null)\b|([A-Z][A-Za-z0-9_]*)(?=(?:[ \t]*\{|[ \t]*=>))/gm;
   function highlight(src) {
     let out = "", last = 0, m;
     TOKEN_RE.lastIndex = 0;
@@ -654,13 +654,13 @@
   const DEMOS = [
     {
       file: "nucleus.gene.code",
-      code: '-> Boot gene — runs once when the cell is born.\n\nEuglenaHasBeenBorn = Particle ∩ { _class ∈ "EuglenaHasBeenBorn", cell_name ∈ String }\n\nEuglenaHasBeenBorn => {\n    emit logger.Log { message = "cell booted", level = "Info" } to logger\n    return EuglenaHasBeenBorn { cell_name = cell_name }\n}',
-      out: 'EuglenaHasBeenBorn { cell_name = "myapp" }',
+      code: '| Boot gene: runs once when the cell is born.\n\nEuglenaHasBeenBorn { cell_name ∈ String } =>\n    send Print { value = "$cell_name is up" } to logger\n    return Alive { cell_name = cell_name }',
+      out: 'myapp is up',
     },
     {
       file: "ping_handler.gene.code",
-      code: 'Ping { request_id ∈ String } => {\n    -> Respond to the caller and log the interaction\n    emit store.Insert { collection = "interactions", doc = PingRecord { action = "ping" } } to store\n    emit server.Respond { request_id = request_id, status_code = 200, body = Pong { message = "Pong" } } to server\n}',
-      out: 'HTTP 200 → Pong { message = "Pong" }',
+      code: 'Request { path ∈ String, … } =>\n    | Keep a record, then answer the caller\n    send Insert { collection = "visits", doc = { path = path } } to store\n    return Response { status = 200, body = "pong" }',
+      out: 'HTTP 200 → pong',
     },
     {
       file: "manifest.json",

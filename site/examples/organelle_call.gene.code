@@ -1,9 +1,10 @@
-| Organelles are capability providers, reached the same way core is:
-| send … to … get … sends a particle and binds the synchronous reply.
+| Organelles are capability providers, all reached the same way:
+| send … to … get … sends a particle and waits for the answer.
 
-GetProfile { user_id } =>
-    send Decode { token = user_id } to jwt get decoded
-    if decoded.valid
-        send Find { collection = "users", id = decoded.sub } to store get result
-        return Profile { user_id = decoded.sub, data = result }
-    return Denied { reason = "invalid token" }
+GetProfile { token ∈ String } =>
+    send Decode { token = token } to jwt get who
+    if not who.valid, return Denied { reason = "invalid token" }
+    send Find { collection = "users", filter = { _id = who.sub } } to store get found
+    user = found.items[0]
+    if user = null, return Denied { reason = "no such user" }
+    return Profile { user_id = who.sub, data = user }
