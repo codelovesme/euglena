@@ -115,6 +115,8 @@
 | particle (`{ _class = "Picked", id = 3 }`). `null` draws the element
 | without one.
 
+link "palette.gene.code" as palette_gene
+
 | One thing in a row, a menu or a sheet. What is not said is not drawn.
 type UiEntry = {
     label ∈ Any

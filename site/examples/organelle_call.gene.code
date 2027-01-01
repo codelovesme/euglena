@@ -1,6 +1,9 @@
 | Organelles are capability providers, all reached the same way:
 | send … to … get … sends a particle and waits for the answer.
 
+link "jwt" as jwt
+link "mongodb" as store
+
 GetProfile { token ∈ String } =>
     send Decode { token = token } to jwt get who
     if not who.valid, return Denied { reason = "invalid token" }

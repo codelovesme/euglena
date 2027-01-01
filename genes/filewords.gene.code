@@ -3,6 +3,11 @@
 | Tickets 495 and 496 in my-euglena-apps. Needs organelles called `time`,
 | `math`, `strings` and `arrays`.
 
+link "arrays" as arrays
+link "math" as math
+link "strings" as strings
+link "time" as time
+
 file_words_months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 | "today, 17:20", "yesterday, 09:02", "19 Nov, 20:31", "3 Nov 2025".

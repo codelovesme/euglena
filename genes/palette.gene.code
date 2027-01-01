@@ -16,6 +16,8 @@
 | `ui:theme`. Every application reads it; none offers a switch. An
 | application links this and asks `Palette` whenever it draws.
 
+link "storage" as store
+
 | Light and dark are not the same palette with the lightness flipped: the
 | page and the panel **swap roles**. A panel is lighter than the page in
 | the dark theme and darker in the light one, which is what keeps a panel

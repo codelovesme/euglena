@@ -31,6 +31,9 @@
 | Needs two aliases named as every application here names them: `store`
 | (storage) and `json`. The reader is `id:who`; signed out, nothing is kept.
 
+link "json" as json
+link "storage" as store
+
 | The record as last written, so that drawing again writes nothing.
 where_kept = ""
 

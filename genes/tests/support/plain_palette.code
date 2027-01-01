@@ -1,0 +1,4 @@
+| A palette of few colours, easy to tell apart in what is drawn.
+
+Palette =>
+    return Colours { bg = "#fff", panel = "#eee", line = "#ccc", fg = "#000", muted = "#666", health = "#0a0", health_soft = "#efe", danger = "#a00", danger_soft = "#fee" }

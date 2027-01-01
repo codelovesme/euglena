@@ -1,0 +1,26 @@
+| Keeps every program's versions in a map, the way an application would keep
+| them in a row each. `Close` makes it a store that cannot be reached.
+
+shelf = {}
+refuse = false
+
+Close =>
+    refuse = true
+    return Closed
+
+Open =>
+    refuse = false
+    return Opened
+
+VersionsRead { name ∈ String } =>
+    if refuse
+        return VersionsFailed { reason = "the shelf is closed" }
+    if shelf[name] ∈ Array
+        return VersionsHeld { versions = shelf[name] }
+    return VersionsHeld { versions = [] }
+
+VersionsWrite { name ∈ String, versions ∈ Array of Any } =>
+    if refuse
+        return VersionsFailed { reason = "the shelf is closed" }
+    shelf = shelf + { "$name" = versions }
+    return VersionsWritten

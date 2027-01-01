@@ -1,28 +1,15 @@
 | The file page, exercised as a fixture: the bar, its menu, renaming and the
 | trash, as values.
 
+link "support/palette.code" as palette_gene
 link "../ui.gene.code" as ui_gene
+    use palette_gene for palette_gene
 link "../filepage.gene.code" as filepage_gene
+    use palette_gene for palette_gene
 
 type Holder = { children ∈ Array, … }
 type Pressed = { on ∈ Object, … }
 type Styled = { attrs ∈ Object, … }
-
-| The palette as it says itself: `palette` reads the theme from a store.
-Palette =>
-    return Colors {
-        bg = "#000"
-        fg = "#fff"
-        panel = "#111"
-        line = "#333"
-        muted = "#888"
-        accent = "#2f81f7"
-        health = "#3fb950"
-        danger = "#f85149"
-        warn = "#d29922"
-        accent_soft = "#17243a"
-        hover = "#1f242d"
-    }
 
 file = { _id = "f1", name = "Rent.pdf" }
 

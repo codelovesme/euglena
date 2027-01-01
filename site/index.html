@@ -408,7 +408,7 @@
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H7a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h1M16 3h1a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-1"/></svg>
         </div>
         <h3>Gene</h3>
-        <p>A <code>.gene.code</code> file of typed particle handlers — <code>Ping =&gt; return Pong</code>. Every gene in <code>src/</code> is linked into the cell automatically.</p>
+        <p>A <code>.gene.code</code> file of typed particle handlers — <code>Ping =&gt; return Pong</code>. Every gene in <code>src/</code> is part of the cell, and links the organelles and genes it uses.</p>
       </div>
       <div class="feat reveal">
         <div class="ico" style="background:rgba(244,114,182,0.1); color:var(--pink)">
@@ -571,7 +571,7 @@
   /* ---------- syntax highlighting ---------- */
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const TOKEN_RE =
-    /(^[ \t]*\|(?: [^\n]*)?$| \| [^\n]*)|("(?:[^"\\]|\\.)*")|(\b\d+(?:\.\d+)?\b)|\b(if|loop|over|break|continue|assert|link|as|type|private|not|this|base|core|return|and|or|get|send|emit|to)\b|\b(true|false|null)\b|([A-Z][A-Za-z0-9_]*)(?=(?:[ \t]*\{|[ \t]*=>))/gm;
+    /(^[ \t]*\|(?: [^\n]*)?$| \| [^\n]*)|("(?:[^"\\]|\\.)*")|(\b\d+(?:\.\d+)?\b)|\b(if|loop|over|break|continue|assert|link|new|use|for|as|type|private|not|this|base|core|return|and|or|get|send|emit|to)\b|\b(true|false|null)\b|([A-Z][A-Za-z0-9_]*)(?=(?:[ \t]*\{|[ \t]*=>))/gm;
   function highlight(src) {
     let out = "", last = 0, m;
     TOKEN_RE.lastIndex = 0;
@@ -654,12 +654,12 @@
   const DEMOS = [
     {
       file: "nucleus.gene.code",
-      code: '| Boot gene: runs once when the cell is born.\n\nEuglenaHasBeenBorn { cell_name ∈ String } =>\n    send Print { value = "$cell_name is up" } to logger\n    return Alive { cell_name = cell_name }',
+      code: '| Boot gene: runs once when the cell is born.\n\nlink "console" as logger\n\nEuglenaHasBeenBorn { cell_name ∈ String } =>\n    send Print { value = "$cell_name is up" } to logger\n    return Alive { cell_name = cell_name }',
       out: 'myapp is up',
     },
     {
       file: "ping_handler.gene.code",
-      code: 'Request { path ∈ String, … } =>\n    | Keep a record, then answer the caller\n    send Insert { collection = "visits", doc = { path = path } } to store\n    return Response { status = 200, body = "pong" }',
+      code: 'link "mongodb" as store\n\nRequest { path ∈ String, … } =>\n    | Keep a record, then answer the caller\n    send Insert { collection = "visits", doc = { path = path } } to store\n    return Response { status = 200, body = "pong" }',
       out: 'HTTP 200 → pong',
     },
     {

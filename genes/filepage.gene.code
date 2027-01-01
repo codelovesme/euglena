@@ -13,6 +13,9 @@
 | what is open and hears the presses. Needs the `ui` and `palette` genes. The
 | words for when and where a file is are the `filewords` gene's.
 
+link "palette.gene.code" as palette_gene
+link "ui.gene.code" as ui_gene
+
 | The whole page, over the shell's own bar. `key` tells one page from the
 | next, so nothing of the last one stays.
 FilePageView { key ∈ Any, children ∈ Array } =>

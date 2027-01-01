@@ -1,6 +1,8 @@
 | Handlers for what organelles say on their own. Log and Exception are common
 | vocabulary, so one handler here serves every organelle that pushes them.
 
+link "console" as logger
+
 Log { source ∈ String, message ∈ String, … } =>
     send Print { value = "[$source] $message" } to logger
     return Noted

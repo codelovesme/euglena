@@ -1,5 +1,7 @@
 | The nucleus boots the cell: one handler, fired exactly once at birth.
 
+link "console" as logger
+
 EuglenaHasBeenBorn { cell_name ∈ String } =>
     send Print { value = "[$cell_name] cell booted" } to logger
     return Alive { cell_name = cell_name }

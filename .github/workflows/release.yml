@@ -90,8 +90,7 @@ jobs:
       - name: Package the genes
         run: |
           set -euo pipefail
-          # The tag without its `v`, matching Cargo's version and so the
-          # `.code/genes/<name>/<version>/` an install lays down.
+          # The tag without its `v`, matching Cargo's version.
           version="${{ steps.version.outputs.version }}"
           version="${version#v}"
           shopt -s nullglob

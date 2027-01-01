@@ -1,0 +1,16 @@
+| The colours and sizes the fixtures draw with. The real palette reads the
+| theme from a browser's storage; here `UseTheme` picks it.
+
+theme = "dark"
+
+Palette =>
+    if theme = "light"
+        return Colours { bg = "#fff", panel = "#f6f8fa", line = "#d0d7de", fg = "#1f2328", muted = "#656d76", accent = "#0969da", accent_soft = "#ddf4ff", danger_soft = "#ffebe9", health = "#1a7f37", danger = "#cf222e", warn = "#9a6700", hover = "#eaeef2" }
+    return Colours { bg = "#0d1117", panel = "#161b22", line = "#30363d", fg = "#e6edf3", muted = "#9da7b3", accent = "#2f81f7", accent_soft = "#17243a", danger_soft = "#321b20", health = "#3fb950", danger = "#f85149", warn = "#d29922", hover = "#1f242d" }
+
+Metrics =>
+    return Sizes { page = "1120px", gutter = "clamp(20px, 4vw, 40px)", tap = "46px", chip = "2.6rem", button = "15px", field = "16px", label = "11px", meta = "12.5px", radius_control = ".4rem", radius_chip = ".65rem", radius_inner = ".6rem", radius_card = ".75rem", radius_pill = "999px", space_s = ".5rem", space_m = "1rem", space_l = "1.5rem" }
+
+UseTheme { name ∈ String } =>
+    theme = name
+    return Used

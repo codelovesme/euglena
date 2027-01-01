@@ -1,0 +1,23 @@
+| Who sends the outbox's items: numbers them, and keeps what went.
+
+items = []
+count = 0
+open = true
+
+Stop =>
+    open = false
+    return Stopped
+
+Start =>
+    open = true
+    return Started
+
+Posted =>
+    return Posted { items = items }
+
+OutboxDeliver { item ∈ Object } =>
+    if not open
+        return Asked { id = 0 }
+    count += 1
+    items += [item]
+    return Asked { id = count }

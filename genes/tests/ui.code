@@ -1,27 +1,15 @@
 | The ui gene, exercised as a fixture: every component's tree, the press
 | it carries, and the stylesheet in both themes. `Palette` and `Metrics`
-| are stubbed rather than linked: the real palette reads the theme from a
-| browser's storage, and there is none here. `theme` picks the stub.
+| are the fixtures' own: the real palette reads the theme from a browser's
+| storage, and there is none here. `UseTheme` picks it.
 
+link "support/palette.code" as palette_gene
 link "../ui.gene.code" as ui_gene
+    use palette_gene for palette_gene
 
 type Styled = { attrs ∈ Object, … }
 type Holder = { children ∈ Array, … }
 type Pressed = { on ∈ Object, … }
-
-theme = "dark"
-
-Palette =>
-    if theme = "light"
-        return Colours { bg = "#fff", panel = "#f6f8fa", line = "#d0d7de", fg = "#1f2328", muted = "#656d76", accent = "#0969da", accent_soft = "#ddf4ff", danger_soft = "#ffebe9", health = "#1a7f37", danger = "#cf222e", warn = "#9a6700", hover = "#eaeef2" }
-    return Colours { bg = "#0d1117", panel = "#161b22", line = "#30363d", fg = "#e6edf3", muted = "#9da7b3", accent = "#2f81f7", accent_soft = "#17243a", danger_soft = "#321b20", health = "#3fb950", danger = "#f85149", warn = "#d29922", hover = "#1f242d" }
-
-Metrics =>
-    return Sizes { page = "1120px", gutter = "clamp(20px, 4vw, 40px)", tap = "46px", chip = "2.6rem", button = "15px", field = "16px", label = "11px", meta = "12.5px", radius_control = ".4rem", radius_chip = ".65rem", radius_inner = ".6rem", radius_card = ".75rem", radius_pill = "999px", space_s = ".5rem", space_m = "1rem", space_l = "1.5rem" }
-
-UseTheme { name ∈ String } =>
-    theme = name
-    return Used
 
 | ── Icons ──────────────────────────────────────────────
 
@@ -232,7 +220,7 @@ loop name over [".ui-tab.picked", ".ui-chip.picked"]
 assert dark.value[".ui-card"]["border-radius"] = ".75rem"
 assert dark.value[".ui-button"]["min-height"] = "46px"
 assert dark.value[".ui-input, .ui-field select, .ui-field textarea"]["font-size"] = "16px"
-send UseTheme { name = "light" } to this
+send UseTheme { name = "light" } to palette_gene
 send UiBaseStyles to ui_gene get light
 assert light.value[".ui-button.primary"].background = "#f6f8fa"
 assert light.value[".ui-chip.picked"].background = "#d0d7de"
@@ -344,12 +332,12 @@ assert page_head.value.children[0].children = [{ tag = "h1", attrs = { class = "
 assert page_head.value.children[1].children = ["8 tags"]
 
 | Every new class has its rule, in both themes.
-send UseTheme { name = "dark" } to this
+send UseTheme { name = "dark" } to palette_gene
 send UiBaseStyles to ui_gene get sheet_dark
 assert sheet_dark.value[".ui-seg-option.picked, .ui-seg-option.picked:hover"] ≠ null
 assert sheet_dark.value[".ui-menu-item.danger"].color = "#f85149"
 assert sheet_dark.value[".ui-add"]["border"] = "1px dashed #30363d"
-send UseTheme { name = "light" } to this
+send UseTheme { name = "light" } to palette_gene
 send UiBaseStyles to ui_gene get sheet_light
 | Adding carries no colour, and neither does a filter that is on (2026-12-19).
 assert sheet_light.value[".ui-add"].color = "#1f2328"
@@ -357,7 +345,7 @@ assert sheet_light.value[".ui-add:hover"].background = "#eaeef2"
 assert sheet_light.value[".ui-row-add"]["border-style"] = "dashed"
 assert sheet_light.value[".ui-filter-pill"].background = "#d0d7de"
 assert sheet_light.value[".ui-icon-button.on"].color = "#1f2328"
-send UseTheme { name = "dark" } to this
+send UseTheme { name = "dark" } to palette_gene
 
 | ── Screens (2026-11-27) ───────────────────────────────
 
@@ -408,7 +396,7 @@ assert item_page.value.attrs.class = "ui-item-page"
 assert item_page.value.children[0].children = ["letter.pdf"]
 assert item_page.value.children[2].children = ["more"]
 
-send UseTheme { name = "dark" } to this
+send UseTheme { name = "dark" } to palette_gene
 send UiBaseStyles to ui_gene get screen_rules
 assert screen_rules.value[".ui-page.narrow"].width = "min(100%, 40rem)"
 assert screen_rules.value[".ui-item.stripe-warn"]["border-left-color"] = "#d29922"

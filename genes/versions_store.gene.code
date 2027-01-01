@@ -1,0 +1,20 @@
+| Where the versions are kept, until an application says: in memory, gone
+| when the program ends.
+|
+| An application's own `src/versions_store.gene.code` takes this one's place
+| (euglena writes the `use` for it) and keeps them in its database.
+
+versions_kept = []
+
+VersionsRead { name ∈ String } =>
+    loop one over versions_kept
+        if one.name = name
+            return VersionsHeld { versions = one.versions }
+    return VersionsHeld { versions = [] }
+
+VersionsWrite { name ∈ String, versions ∈ Array of Any } =>
+    rest = []
+    loop one over versions_kept
+        if one.name ≠ name, rest += [one]
+    versions_kept = rest + [{ name = name, versions = versions }]
+    return VersionsWritten

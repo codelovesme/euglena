@@ -21,6 +21,8 @@
 | Every handler here begins with `Diagram`. Needs the `palette` gene (for
 | `Palette`).
 
+link "palette.gene.code" as palette_gene
+
 | ---------------------------------------------------------------------------
 | The flow
 | ---------------------------------------------------------------------------

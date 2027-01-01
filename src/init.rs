@@ -86,24 +86,19 @@ pub fn run(name: &str, web: bool, service: bool) {
     fs::write(project.join(".code/lock.json"), "{\n  \"modules\": {}\n}\n")
         .expect("failed to write .code/lock.json");
 
-    // A starter test fixture so `euglena test` has something to say.
-    //
-    // Not for a browser app, which has nothing it could say yet: its genes
-    // send to organelles that exist as archives, `code test` interprets, and
-    // an archive is linked by a build or not at all. The modules do have
-    // machine builds that answer "there is no page here" — that is what they
-    // are for — but a project pins one artifact per module, so an app cannot
-    // hold the archive it ships and the library it would test against. A
-    // fixture that tested nothing would be worse than none.
-    if !web {
-        let fixture = if service {
-            service_fixture_template()
-        } else {
-            test_fixture_template()
-        };
-        fs::write(project.join("tests/nucleus.code"), fixture)
-            .expect("failed to write tests/nucleus.code");
-    }
+    // A starter test fixture so `euglena test` has something to say. A
+    // browser app's has a page of its own: the fixture's stand-in for `dom`.
+    let fixture = if web {
+        fs::write(project.join("tests/page.code"), page_template())
+            .expect("failed to write tests/page.code");
+        web_fixture_template()
+    } else if service {
+        service_fixture_template()
+    } else {
+        test_fixture_template()
+    };
+    fs::write(project.join("tests/nucleus.code"), fixture)
+        .expect("failed to write tests/nucleus.code");
 
     fs::write(project.join(".gitignore"), gitignore_template(web, service))
         .expect("failed to write .gitignore");
@@ -129,9 +124,6 @@ pub fn run(name: &str, web: bool, service: bool) {
         println!();
         println!("`code build` writes web/host.mjs beside the module — the page's half of");
         println!("the browser organelles. It is output: ignored, and rewritten every build.");
-        println!();
-        println!("No starter fixture: a browser app's organelles are archives, and `{cmd} test`");
-        println!("interprets rather than builds, so it cannot link them yet.");
     } else if service {
         println!("  {cmd} install                        (net_server, env and console)");
         println!("  {cmd} run                            (listens on 127.0.0.1:8090, from .env)");
@@ -144,7 +136,8 @@ pub fn run(name: &str, web: bool, service: bool) {
         println!("  {cmd} run   (needs a `code` interpreter on PATH — e.g. `cdlvsm install code`)");
     }
     println!();
-    println!("Add more genes as src/*.gene.code — euglena-cli links them automatically.");
+    println!("Add more genes as src/*.gene.code. Each links what it uses: an organelle by its");
+    println!("module's name, another gene by its file's.");
     println!("Add an organelle: {cmd} install <name>   (fetches it via `code install` and");
     println!("declares it in manifest.json).");
 }
@@ -198,8 +191,9 @@ fn manifest_template(name: &str, web: bool, service: bool) -> String {
 fn nucleus_gene_template() -> &'static str {
     r#"| Nucleus gene — the cell's boot handler.
 |
-| Any src/*.gene.code file is linked into the app automatically, under its
-| file's name: another gene sends to this one with `to nucleus_gene`.
+| Any src/*.gene.code file is part of the app. Another gene that sends to this
+| one links it: `link "nucleus.gene.code" as nucleus_gene`. So does a gene
+| that uses an organelle: `link "console" as con`.
 
 gene_name = "nucleus"
 
@@ -213,9 +207,9 @@ EuglenaHasBeenBorn { cell_name ∈ String } =>
 fn service_gene_template() -> &'static str {
     r#"| Nucleus gene — what the service answers.
 |
-| Any src/*.gene.code file is linked into the app automatically. A particle
-| POSTed to the service arrives here with its `_class` intact, and the
-| handler's answer is the reply, so each handler is one endpoint.
+| Any src/*.gene.code file is part of the app. A particle POSTed to the
+| service arrives here with its `_class` intact, and the handler's answer is
+| the reply, so each handler is one endpoint.
 | `…` lets through what the server adds, such as the `app` in the address.
 
 gene_name = "nucleus"
@@ -235,6 +229,9 @@ fn server_gene_template() -> &'static str {
 | `net` was configured from HOST and PORT before any gene linked, and genes
 | link alphabetically, so the handlers this serves are already registered.
 | The service lives as long as the listener does; nothing keeps it alive.
+
+link "console" as con
+link "net_server" as net
 
 send Listen to net get listen
 assert listen.ok
@@ -290,10 +287,11 @@ fn dockerignore_template(name: &str) -> String {
 fn web_gene_template() -> &'static str {
     r##"| Nucleus gene — the cell's boot handler, and the page.
 |
-| Any src/*.gene.code file is linked into the app automatically, under its
-| file's name: another gene sends to this one with `to nucleus_gene`. The
-| handlers see this file's top level, which is where an application's own
-| state belongs.
+| Any src/*.gene.code file is part of the app. Another gene that sends to this
+| one links it: `link "nucleus.gene.code" as nucleus_gene`. The handlers see
+| this file's top level, which is where an application's own state belongs.
+
+link "dom" as dom
 
 clicks = 0
 
@@ -355,6 +353,40 @@ link "../src/nucleus.gene.code" as nucleus_gene
 send EuglenaHasBeenBorn { cell_name = "test" } to nucleus_gene get born
 assert born ∈ Alive
 assert born.cell_name = "test"
+"#
+}
+
+/// The page a browser app's fixture draws on.
+fn page_template() -> &'static str {
+    r#"| The page of the fixtures: it keeps what was drawn last. A browser has the
+| real one, the `dom` organelle; the fixture has the gene use this.
+
+drawn = {}
+
+Render { tree ∈ Object, … } =>
+    drawn = tree
+    return Rendered { ok = true }
+
+Seen =>
+    return Seen { tree = drawn }
+"#
+}
+
+fn web_fixture_template() -> &'static str {
+    r#"| A starter fixture for `euglena test`. Fixtures run in place, from
+| tests/, so a gene under src/ is linked with a relative path. The gene draws
+| on the page beside this file instead of a browser's.
+
+link "page.code" as page
+link "../src/nucleus.gene.code" as nucleus_gene
+    use page for dom
+
+send EuglenaHasBeenBorn { cell_name = "test" } to nucleus_gene
+send Clicked to nucleus_gene get counted
+assert counted.clicks = 1
+
+send Seen to page get seen
+assert (seen.tree.children ∈ Array) and seen.tree.children[1] = { tag = "p", children = ["clicked 1 times"] }
 "#
 }
 

@@ -1,24 +1,9 @@
-| The versions gene, exercised as a fixture: the application's two hooks
-| keep every program's versions in a map here, the way an application
-| would keep them in a row each.
+| The versions gene, exercised as a fixture: the application's store
+| is a shelf that can be closed, `support/shelf.code`.
 
+link "support/shelf.code" as shelf
 link "../versions.gene.code" as versions_gene
-
-shelf = {}
-refuse = false
-
-VersionsRead { name ∈ String } =>
-    if refuse
-        return VersionsFailed { reason = "the shelf is closed" }
-    if shelf[name] ∈ Array
-        return VersionsHeld { versions = shelf[name] }
-    return VersionsHeld { versions = [] }
-
-VersionsWrite { name ∈ String, versions ∈ Array of Any } =>
-    if refuse
-        return VersionsFailed { reason = "the shelf is closed" }
-    shelf = shelf + { "$name" = versions }
-    return VersionsWritten
+    use shelf for versions_store_gene
 
 | Saving: the first version, then two more. Only the newest is active,
 | and every one says when it was made.
@@ -129,13 +114,13 @@ assert empty ∈ VersionsFailed
 
 | A store that cannot be reached: the application's reason comes back, and
 | nothing changed.
-refuse = true
+send Close to shelf
 send VersionsSave { name = "heating", source = "five" } to versions_gene get closed
 assert closed ∈ VersionsFailed
 assert closed.reason = "the shelf is closed"
 send VersionsDelete { name = "heating" } to versions_gene get closed_delete
 assert closed_delete ∈ VersionsFailed
-refuse = false
+send Open to shelf
 send VersionsOf { name = "heating" } to versions_gene get untouched
 assert untouched.items[4] = null
 assert untouched.items[1].active = true

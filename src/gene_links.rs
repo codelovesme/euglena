@@ -1,0 +1,259 @@
+//! What the generated entry says under each gene's `link`.
+//!
+//! A gene links what it uses itself, organelles and other genes alike, so it
+//! is read, checked and built alone. One file or module is one in the whole
+//! program, whichever file links it, so mostly the entry has nothing to add:
+//! the `mongodb` a gene calls `store` is the one the manifest configured.
+//!
+//! It has where the two are not the same: an organelle whose module the
+//! manifest declares twice, one in its mock, one linked by a path, a gene
+//! that comes with a stand-in of its own and finds the application's here.
+//! There the entry says `use store for store` under the gene's link.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+/// A `link` at the top of a file.
+pub struct Link {
+    pub reference: String,
+    pub name: String,
+    /// `link new`: the file's own, which nobody gives it.
+    pub new: bool,
+}
+
+/// What the entry itself links under a name.
+pub struct Linked {
+    /// See [`place`].
+    pub place: String,
+    /// Whether the entry has one of it, so that a gene's plain `link` is of
+    /// this one.
+    pub only: bool,
+}
+
+/// The top-level links of a `.code` text, in their order.
+pub fn links_of(text: &str) -> Vec<Link> {
+    text.lines().filter_map(link_of).collect()
+}
+
+fn link_of(line: &str) -> Option<Link> {
+    let rest = line.strip_prefix("link ")?.trim_start();
+    let (new, rest) = match rest.strip_prefix("new ") {
+        Some(rest) => (true, rest.trim_start()),
+        None => (false, rest),
+    };
+    let (reference, rest) = rest.strip_prefix('"')?.split_once('"')?;
+    let name = rest.trim_start().strip_prefix("as ")?.split_whitespace();
+    Some(Link {
+        reference: reference.to_string(),
+        name: name.into_iter().next()?.to_string(),
+        new,
+    })
+}
+
+/// What a reference written in `dir` is of: a module's name as it is, a file
+/// by where it stands.
+pub fn place(dir: &Path, reference: &str) -> String {
+    let named = !reference.contains(['/', '.']);
+    if named && !dir.join(format!("{reference}.code")).is_file() {
+        return reference.to_string();
+    }
+    let file = dir.join(reference);
+    let file = if file.is_file() {
+        file
+    } else {
+        dir.join(format!("{reference}.code"))
+    };
+    let file = fs::canonicalize(&file).unwrap_or(file);
+    file.display().to_string()
+}
+
+/// The `link` lines of the genes at `paths` (relative to `root`), each with
+/// what the entry has it use, and each after those it is given.
+pub fn lines(
+    root: &Path,
+    paths: &[String],
+    linked: &BTreeMap<String, Linked>,
+) -> Result<Vec<String>, String> {
+    let mut given = BTreeMap::new();
+    for path in paths {
+        let file = root.join(path);
+        // One that is not there is the compiler's to say, at this very line.
+        let text = fs::read_to_string(&file).unwrap_or_default();
+        given.insert(path.as_str(), gives(&file, &text, linked));
+    }
+    let mut done: Vec<&str> = Vec::new();
+    let mut lines = Vec::new();
+    for path in paths {
+        visit(path, paths, &given, &mut Vec::new(), &mut done);
+    }
+    for path in done {
+        lines.push(format!(
+            "link \"{path}\" as {}",
+            crate::codegen::gene_alias(path)
+        ));
+        for name in &given[path] {
+            lines.push(format!("    use {name} for {name}"));
+        }
+    }
+    Ok(lines)
+}
+
+/// The names of the gene at `file` that are to be the entry's.
+fn gives(file: &Path, text: &str, linked: &BTreeMap<String, Linked>) -> Vec<String> {
+    let dir = file.parent().unwrap_or(Path::new(""));
+    links_of(text)
+        .into_iter()
+        .filter(|link| !link.new)
+        .filter(|link| {
+            linked
+                .get(&link.name)
+                .is_some_and(|ours| !ours.only || ours.place != place(dir, &link.reference))
+        })
+        .map(|link| link.name)
+        .collect()
+}
+
+/// Puts `path` in `done`, after the genes it is given. Genes given to each
+/// other in a circle come in the order they have: the compiler refuses them.
+fn visit<'a>(
+    path: &'a str,
+    paths: &'a [String],
+    given: &BTreeMap<&str, Vec<String>>,
+    above: &mut Vec<&'a str>,
+    done: &mut Vec<&'a str>,
+) {
+    if done.contains(&path) || above.contains(&path) {
+        return;
+    }
+    above.push(path);
+    for name in &given[path] {
+        let giver = paths
+            .iter()
+            .find(|path| crate::codegen::gene_alias(path) == *name);
+        if let Some(giver) = giver {
+            visit(giver, paths, given, above, done);
+        }
+    }
+    above.pop();
+    done.push(path);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn root(tag: &str) -> std::path::PathBuf {
+        let root = std::env::temp_dir().join(format!("euglena_links_{}_{tag}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::create_dir_all(root.join(".code/genes")).unwrap();
+        root
+    }
+
+    fn entry(root: &Path, organelles: &[(&str, &str, bool)], paths: &[&str]) -> Vec<String> {
+        let paths: Vec<String> = paths.iter().map(|p| p.to_string()).collect();
+        let mut linked = BTreeMap::new();
+        for (name, reference, only) in organelles {
+            let (place, only) = (place(root, reference), *only);
+            linked.insert(name.to_string(), Linked { place, only });
+        }
+        for path in &paths {
+            let place = place(root, path);
+            let name = crate::codegen::gene_alias(path);
+            linked.insert(name, Linked { place, only: true });
+        }
+        lines(root, &paths, &linked).unwrap()
+    }
+
+    #[test]
+    fn reads_the_links_of_a_file() {
+        let links = links_of(
+            "| link \"no\" as no\nlink \"json\" as json\nlink new \"fs\" as files | two\n    link x as y\n",
+        );
+        let found: Vec<_> = links
+            .iter()
+            .map(|l| (l.reference.as_str(), l.name.as_str(), l.new))
+            .collect();
+        assert_eq!(found, [("json", "json", false), ("fs", "files", true)]);
+    }
+
+    #[test]
+    fn says_nothing_of_what_is_the_same_already() {
+        let root = root("same");
+        fs::write(
+            root.join("src/a.gene.code"),
+            "link \"mongodb\" as store\nlink \"b.gene.code\" as b_gene\n",
+        )
+        .unwrap();
+        fs::write(root.join("src/b.gene.code"), "").unwrap();
+        let lines = entry(
+            &root,
+            &[("store", "mongodb", true)],
+            &["src/a.gene.code", "src/b.gene.code"],
+        );
+        assert_eq!(
+            lines,
+            [
+                "link \"src/a.gene.code\" as a_gene",
+                "link \"src/b.gene.code\" as b_gene"
+            ]
+        );
+    }
+
+    #[test]
+    fn gives_a_module_that_is_there_twice_and_a_mock() {
+        let root = root("twice");
+        fs::write(
+            root.join("src/a.gene.code"),
+            "link \"localai\" as ai\nlink \"mongodb\" as store\nlink new \"timer\" as clock\n",
+        )
+        .unwrap();
+        let lines = entry(
+            &root,
+            &[
+                ("ai", "localai", false),
+                ("ears", "localai", false),
+                ("store", "mongodb_mock", true),
+                ("clock", "timer", false),
+            ],
+            &["src/a.gene.code"],
+        );
+        assert_eq!(
+            lines,
+            [
+                "link \"src/a.gene.code\" as a_gene",
+                "    use ai for ai",
+                "    use store for store"
+            ]
+        );
+    }
+
+    #[test]
+    fn the_applications_gene_is_linked_above_who_is_given_it() {
+        let root = root("stand_in");
+        fs::write(
+            root.join(".code/genes/outbox.gene.code"),
+            "link \"outbox_sender.gene.code\" as outbox_sender_gene\n",
+        )
+        .unwrap();
+        fs::write(root.join(".code/genes/outbox_sender.gene.code"), "").unwrap();
+        fs::write(root.join("src/outbox_sender.gene.code"), "").unwrap();
+        let lines = entry(
+            &root,
+            &[],
+            &[
+                ".code/genes/outbox.gene.code",
+                "src/outbox_sender.gene.code",
+            ],
+        );
+        assert_eq!(
+            lines,
+            [
+                "link \"src/outbox_sender.gene.code\" as outbox_sender_gene",
+                "link \".code/genes/outbox.gene.code\" as outbox_gene",
+                "    use outbox_sender_gene for outbox_sender_gene"
+            ]
+        );
+    }
+}

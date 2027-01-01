@@ -1,0 +1,10 @@
+{
+  "id": "euglena/outbox_sender",
+  "title": "Outbox sender",
+  "purpose": "The outbox's stand-in for the gene an application sends its items with: nothing is sent, and everything stays in the line.",
+  "triggers": [
+    {
+      "kind": "manual"
+    }
+  ]
+}

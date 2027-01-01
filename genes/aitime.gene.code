@@ -25,6 +25,9 @@
 | Needs two aliases, named as every held application names them: `store`
 | (mongodb; the collection is `ai_time`) and `server` (the membrane).
 
+link "membrane" as server
+link "mongodb" as store
+
 | One answer's time, as it is gathered and as the store keeps it.
 type AiUse = { id ∈ String, owner ∈ String, seconds ∈ Number, … }
 

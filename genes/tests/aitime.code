@@ -1,9 +1,11 @@
 | The aitime gene, exercised as a fixture: a store in memory and a
 | membrane that answers as auth does.
 
-link "support/ai_time_store.so" as store
-link "support/ai_time_auth.so" as server
+link "support/ai_time_store.code" as store
+link "support/ai_time_auth.code" as server
 link "../aitime.gene.code" as aitime_gene
+    use store for store
+    use server for server
 
 | Without a sign-in it is noted, not told, and nobody is held back.
 send AiTimeOpen { app = "mike", secret = "", classes = ["Ask"] } to aitime_gene

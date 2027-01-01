@@ -2,6 +2,8 @@
 | handler answers by returning a Response. The cell stays up while the
 | server listens. Its port is in manifest.json.
 
+link "http_server" as server
+
 Request { method ∈ String, path ∈ String, … } =>
     if path = "/health", return Response { status = 200, body = "ok" }
     return Response { status = 404, body = "nothing at $method $path" }

@@ -42,6 +42,12 @@
 | Needs four aliases named as every application here names them: `store`
 | (storage), `json`, `clock` (timer), and `arrays`.
 
+link "arrays" as arrays
+link "timer" as clock
+link "json" as json
+link "storage" as store
+link "outbox_sender.gene.code" as outbox_sender_gene
+
 | Oldest first. `outbox_flight` is the number of the item on its way, 0
 | when none is; `outbox_pause` is how long the last retry waited.
 outbox_items = []

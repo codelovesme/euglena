@@ -32,7 +32,8 @@
 //! it has, so the same on every read and every install.
 //!
 //! **Bindings** are what the source emits to that it does not link itself:
-//! names the enclosing application must provide (ticket 153's `Offer`). They
+//! names the enclosing application must provide (ticket 153's `Offer`). A gene
+//! links everything it uses, so it has none; a plasmid may. They
 //! are requirements, not permissions — the application decides what it
 //! offers. They are read from the parsed source (`code handlers`' `emits`),
 //! never guessed from text. `dynamic` lists names that hold an address at
@@ -462,7 +463,24 @@ fn derive(source: &std::path::Path) -> Result<Derived, String> {
     }
     let catalog: Value = serde_json::from_slice(&out.stdout)
         .map_err(|e| format!("`code handlers` printed something that is not JSON: {e}"))?;
-    Ok(Derived::from_catalog(&catalog))
+    let mut derived = Derived::from_catalog(&catalog);
+    // The catalog is of the whole program, the files this one links included;
+    // the description is of this file.
+    let text = std::fs::read_to_string(source).unwrap_or_default();
+    let links = crate::gene_links::links_of(&text);
+    derived.linked.extend(links.into_iter().map(|l| l.name));
+    let own = catalog
+        .get("modules")
+        .and_then(Value::as_array)
+        .and_then(|list| {
+            list.iter()
+                .find(|m| m.get("name").and_then(Value::as_str) == source.to_str())
+        })
+        .and_then(|m| m.get("handlers").and_then(Value::as_array));
+    if let Some(own) = own {
+        derived.handlers.retain(|h| own.contains(&h["class"]));
+    }
+    Ok(derived)
 }
 
 fn read_json(path: &str) -> Result<Value, String> {

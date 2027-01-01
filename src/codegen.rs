@@ -1,6 +1,8 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use crate::gene_links::{self, Linked};
 use crate::lockfile;
 use crate::manifest::{parse_manifest, AppManifest, OrganelleEntry};
 use crate::sha256;
@@ -94,11 +96,10 @@ pub fn scan_genes(src_dir: &Path) -> Vec<String> {
 /// A reference containing `/` or ending `.so`/`.code` is a literal path — a
 /// vendored or locally-built organelle, used as written. Anything else is a
 /// module name; it's checked against this project's `.code/lock.json` (the
-/// file `code install` writes) to confirm it's installed, then linked as
-/// `<name>.<ext>` — `link "console.so"`, not the platform-suffixed asset
-/// `link "console-linux-x86_64.so"`. `code`'s loader maps the tidy spelling
-/// back to the pinned asset through the same lockfile. `.wasm` is rejected up
-/// front: `code`'s loader does not link `.wasm` organelles yet.
+/// file `code install` writes) to confirm it's installed, then linked by that
+/// name, as the genes link it: the build decides which of the module's files
+/// is meant. `.wasm` is rejected up front: `code`'s loader does not link
+/// `.wasm` organelles yet.
 pub fn organelle_link_target(project_root: &Path, reference: &str) -> Result<String, String> {
     if reference.ends_with(".wasm") {
         return Err(format!(
@@ -110,24 +111,7 @@ pub fn organelle_link_target(project_root: &Path, reference: &str) -> Result<Str
         return Ok(reference.to_string());
     }
     match lockfile::read(project_root, reference) {
-        Some(locked) => {
-            let ext = Path::new(&locked.asset)
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("so");
-            // Pinned with its native archive too (ticket 143): name the
-            // module, and the build decides — an executable links the
-            // archive in, a held application (`--target shared`) opens the
-            // `.so` its host shares, the interpreter opens the `.so`. A pin
-            // without one (every release before archives were published)
-            // keeps naming the `.so`, so nothing an app has today changes
-            // until it is re-pinned. A browser pin's asset is its wasm
-            // archive and keeps its path.
-            if locked.static_archive && ext == "so" {
-                return Ok(reference.to_string());
-            }
-            Ok(format!("{reference}.{ext}"))
-        }
+        Some(_) => Ok(reference.to_string()),
         None => Err(format!(
             "organelle '{reference}' is declared in manifest.json but not installed — run \
              `{} install {reference}`",
@@ -174,41 +158,43 @@ pub fn generate_main_code(
 
     // Organelle link statements — always aliased, always a quoted reference.
     //
-    // Except a stand-in one (`"hosted": "membrane"`), which is not known until
-    // the application runs and finds out whether it is being held. That one
-    // links from inside a handler instead, and binds an *address* under the
-    // same alias — which `send` accepts, so the setup line below and every
-    // gene reading the alias stay exactly as they were.
-    let mut picks = Vec::new();
+    // One built to be held links the stand-in an organelle names for that
+    // (`"hosted": "membrane"`) in its place.
+    //
+    // Two aliases of one module are two organelles, each with its own
+    // settings, so every one after the first is a `link new`.
+    let mut organelles = Vec::new();
     for (alias, entry) in &manifest.organelles {
-        let target = organelle_link_target(project_root, entry.reference())?;
-        match entry.hosted() {
-            None => lines.push(format!("link \"{}\" as {}", target, alias)),
+        let reference = match entry.hosted() {
             Some(stand_in) => {
-                // Checked before the paths are resolved, so a pair that
-                // could never work is reported as the mismatch it is rather
-                // than as whichever file was looked for first.
                 check_stand_in_agrees(project_root, alias, entry, stand_in)?;
-                let alone = organelle_runtime_path(project_root, entry.reference())?;
-                let held = organelle_runtime_path(project_root, stand_in)?;
-                picks.push(format!(
-                    "send {PICK_PARTICLE} {{ alone = \"{alone}\", held = \"{held}\" }} \
-                     to this get _pick_{alias}\n{alias} = _pick_{alias}.organelle"
-                ));
+                if mode == EnvMode::Held {
+                    stand_in
+                } else {
+                    entry.reference()
+                }
             }
-        }
+            None => entry.reference(),
+        };
+        organelles.push((
+            alias.as_str(),
+            organelle_link_target(project_root, reference)?,
+        ));
+    }
+    let count = |target: &str| organelles.iter().filter(|(_, t)| t == target).count();
+    let mut linked: BTreeMap<String, Linked> = BTreeMap::new();
+    for (at, (alias, target)) in organelles.iter().enumerate() {
+        let again = organelles[..at].iter().any(|(_, t)| t == target);
+        let new = if again { "new " } else { "" };
+        lines.push(format!("link {new}\"{target}\" as {alias}"));
+        let what = Linked {
+            place: gene_links::place(project_root, target),
+            only: count(target) == 1,
+        };
+        linked.insert(alias.to_string(), what);
     }
 
-    if !manifest.organelles.is_empty() && lines.iter().any(|l| l.starts_with("link ")) {
-        lines.push(String::new());
-    }
-
-    if !picks.is_empty() {
-        lines.push(pick_handler().to_string());
-        lines.push(String::new());
-        for pick in picks {
-            lines.push(pick);
-        }
+    if !organelles.is_empty() {
         lines.push(String::new());
     }
 
@@ -290,12 +276,12 @@ pub fn generate_main_code(
 
     // Installed genes first, then the application's own.
     //
-    // Each is linked under its file's name, `gene_alias`, and that is how
-    // the others send to it: `tasks.gene.code` is `tasks_gene`. Installed
-    // ones come first so an application reads its own last, which is the
-    // order a reader expects and the order an event is heard in.
+    // Each is linked under its file's name, `gene_alias`: `tasks.gene.code`
+    // is `tasks_gene`. Installed ones come first so an application reads its
+    // own last, which is the order a reader expects.
     let mut installed = Vec::new();
-    for name in &manifest.genes {
+    let declared = crate::genes::with_needed(project_root, &manifest.genes);
+    for name in &declared {
         crate::genes::verify(project_root, name)?;
         match crate::genes::installed_path(project_root, name) {
             Some(path) => installed.push(path.display().to_string().replace('\\', "/")),
@@ -314,23 +300,27 @@ pub fn generate_main_code(
     // application goes on reporting "up to date" while compiling in bytes
     // that changed. The digest is part of the body, so the stamp covers it
     // and `doctor` says STALE the moment a pin moves.
-    for name in &manifest.genes {
+    for name in &declared {
         if let Some(pinned) = crate::genes::locked(project_root, name) {
             let short: String = pinned.sha256.chars().take(12).collect();
             lines.push(format!("| gene {name}@{} sha256:{short}", pinned.version));
         }
     }
-    for path in &installed {
-        lines.push(format!("link \"{path}\" as {}", gene_alias(path)));
+    let all: Vec<String> = installed
+        .iter()
+        .cloned()
+        .chain(genes.iter().map(|gene| format!("src/{gene}")))
+        .collect();
+    for path in &all {
+        let what = Linked {
+            place: gene_links::place(project_root, path),
+            only: true,
+        };
+        linked.insert(gene_alias(path), what);
     }
+    lines.extend(gene_links::lines(project_root, &all, &linked)?);
 
-    // Gene link statements — quoted, relative to the project root the
-    // generated entry now lives at.
-    for gene in genes {
-        lines.push(format!("link \"src/{gene}\" as {}", gene_alias(gene)));
-    }
-
-    if !genes.is_empty() || !installed.is_empty() {
+    if !all.is_empty() {
         lines.push(String::new());
     }
 
@@ -446,90 +436,6 @@ fn plasmid_hosting(
     lines
 }
 
-/// The particle euglena emits to configure `alias` from its `config` block.
-///
-/// A literal-path organelle must name it in the entry (`"setup": "Config"`),
-/// since there is no lockfile row to read. A module name reads the `setup`
-/// its `module.json` declared, recorded in `.code/lock.json` by `code
-/// install`; a stateless module has none, and a `config` block on one is a
-/// mistake worth stopping for.
-/// Where an organelle's bytes actually are — an absolute path, for a `link`
-/// that happens while the application runs.
-///
-/// A top-level `link` may name a module the tidy way (`"net_server.so"`),
-/// because `code`'s loader resolves that against the project's lockfile
-/// before the program is built. A `link` inside a handler gets no such pass:
-/// its path is a value, taken as written and relative to the working
-/// directory. So euglena resolves it here instead, to the same file the
-/// loader would have found — and absolutely, which is what a top-level link
-/// bakes into a built binary anyway.
-fn organelle_runtime_path(project_root: &Path, reference: &str) -> Result<String, String> {
-    let target = organelle_link_target(project_root, reference)?;
-    let candidates =
-        if reference.contains('/') || reference.ends_with(".so") || reference.ends_with(".code") {
-            vec![project_root.join(&target)]
-        } else {
-            let locked = lockfile::read(project_root, reference).ok_or_else(|| {
-                format!(
-                    "organelle '{reference}' is declared in manifest.json but not installed — run \
-                 `{} install {reference}`",
-                    crate::invocation::command_prefix()
-                )
-            })?;
-            vec![project_root
-                .join(".code")
-                .join("modules")
-                .join(reference)
-                .join(&locked.version)
-                .join(&locked.asset)]
-        };
-    for candidate in &candidates {
-        if let Ok(canonical) = fs::canonicalize(candidate) {
-            return Ok(canonical.to_string_lossy().into_owned());
-        }
-    }
-    Err(format!(
-        "organelle '{reference}' is declared in manifest.json but its file is not where the \
-         lockfile says it is ({}) — run `{} install {reference}` again",
-        candidates[0].display(),
-        crate::invocation::command_prefix()
-    ))
-}
-
-/// The particle euglena emits to choose between an organelle and its hosted
-/// stand-in. Named for the generated entry, which is the only place it exists;
-/// a gene that defined a handler of this name would be answering euglena's
-/// own question, so the name is deliberately one nobody would reach for.
-const PICK_PARTICLE: &str = "EuglenaPickOrganelle";
-
-/// The handler that does the choosing, generated once however many aliases
-/// need it.
-///
-/// It has to be a handler rather than three top-level lines because `link`
-/// takes a path it works out while running only inside a handler body — and
-/// because the alias has to survive the choice, which it does by coming back
-/// as an ordinary value the entry binds.
-///
-/// `Linked` is answered by the runtime itself, from what this was built as:
-/// an application compiled `--target shared` is a module somebody links, and
-/// it knows that from its first statement. It is not a question about hosts
-/// — `code` knows nothing about euglena — but it is the one that matters
-/// here, because a door of its own is what would make a held application
-/// impossible to unload.
-fn pick_handler() -> String {
-    format!(
-        "{PICK_PARTICLE} {{ alone, held }} => {{\n    \
-         send Linked to core get _where\n    \
-         if _where.value {{\n        \
-         link held as _held_organelle\n        \
-         return EuglenaOrganellePicked {{ organelle = _held_organelle }}\n    \
-         }}\n    \
-         link alone as _alone_organelle\n    \
-         return EuglenaOrganellePicked {{ organelle = _alone_organelle }}\n\
-         }}"
-    )
-}
-
 /// Both sides of a `hosted` pair have to answer the same setup particle,
 /// because one `config` block is emitted for whichever gets linked and the
 /// entry cannot know in advance which that will be.
@@ -561,6 +467,13 @@ fn check_stand_in_agrees(
     Ok(())
 }
 
+/// The particle euglena emits to configure `alias` from its `config` block.
+///
+/// A literal-path organelle must name it in the entry (`"setup": "Config"`),
+/// since there is no lockfile row to read. A module name reads the `setup`
+/// its `module.json` declared, recorded in `.code/lock.json` by `code
+/// install`; a stateless module has none, and a `config` block on one is a
+/// mistake worth stopping for.
 fn setup_particle(
     project_root: &Path,
     alias: &str,
@@ -1063,42 +976,9 @@ mod tests {
         .unwrap();
         let m = make_manifest("myapp", &[("term", "console")]);
         let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
-        // Linked by module name, not the platform-suffixed asset — code's
-        // loader maps `console.so` back to the pinned asset via lock.json.
-        assert!(content.contains("link \"console.so\" as term"));
-    }
-
-    /// Pinned with its native archive as well (code tickets 141/142): the
-    /// module is named and the build chooses — linked in for an executable,
-    /// the shared `.so` for a held application (ticket 143). The test above
-    /// keeps the older pin's `console.so`.
-    #[test]
-    fn generate_module_name_organelle_pinned_with_its_archive_is_named() {
-        let root = tmp_root("module_name_archive");
-        fs::create_dir_all(root.join(".code")).unwrap();
-        fs::write(
-            root.join(".code/lock.json"),
-            r#"{"modules":{"math":{"name":"math","version":"2.18.0","asset":"math-linux-x86_64.so",
-                "static_archive":{"asset":"math-linux-x86_64.a","sha256":"ab","link":["-lm"]}}}}"#,
-        )
-        .unwrap();
-        let m = make_manifest("myapp", &[("math", "math")]);
-        let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
-        assert!(content.contains("link \"math\" as math"), "{content}");
-    }
-
-    #[test]
-    fn generate_module_name_organelle_keeps_static_extension() {
-        let root = tmp_root("module_name_static");
-        fs::create_dir_all(root.join(".code")).unwrap();
-        fs::write(
-            root.join(".code/lock.json"),
-            r#"{"modules":{"crunch":{"name":"crunch","version":"0.2.0","asset":"crunch-linux-x86_64.a"}}}"#,
-        )
-        .unwrap();
-        let m = make_manifest("myapp", &[("crunch", "crunch")]);
-        let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
-        assert!(content.contains("link \"crunch.a\" as crunch"));
+        // By the module's name, as the genes link it: code's loader finds the
+        // file the lock pins.
+        assert!(content.contains("link \"console\" as term"));
     }
 
     #[test]
@@ -1118,13 +998,13 @@ mod tests {
         assert!(err.contains("wasm"));
     }
 
-    /// An organelle with a hosted stand-in is not linked up front: it is
-    /// chosen while the application runs, and the alias every gene already
-    /// writes is bound to whichever one it picked.
+    /// An organelle with a hosted stand-in is linked as the one or the other,
+    /// by what is being built; the alias and its settings are the same.
     #[test]
-    fn generate_hosted_stand_in_is_picked_at_runtime() {
+    fn generate_hosted_stand_in_is_what_a_held_build_links() {
         let root = tmp_root("hosted_stand_in");
         fs::create_dir_all(root.join(".code")).unwrap();
+        fs::create_dir_all(root.join("src")).unwrap();
         fs::write(
             root.join(".code/lock.json"),
             r#"{"modules":{
@@ -1133,18 +1013,11 @@ mod tests {
             }}"#,
         )
         .unwrap();
-        // Real files, because a runtime `link` gets no loader pass: euglena
-        // resolves the path itself and refuses one that is not there.
-        let mut installed = Vec::new();
-        for (name, asset) in [
-            ("net_server", "net_server-linux-x86_64.so"),
-            ("membrane", "membrane-linux-x86_64.so"),
-        ] {
-            let dir = root.join(".code/modules").join(name).join("1.0.0");
-            fs::create_dir_all(&dir).unwrap();
-            fs::write(dir.join(asset), b"").unwrap();
-            installed.push(fs::canonicalize(dir.join(asset)).unwrap());
-        }
+        fs::write(
+            root.join("src/door.gene.code"),
+            "link \"net_server\" as net\n",
+        )
+        .unwrap();
 
         let mut map = BTreeMap::new();
         let mut config = serde_json::Map::new();
@@ -1163,38 +1036,16 @@ mod tests {
             organelles: map,
             genes: Vec::new(),
         };
-        let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
-
-        // Not linked up front — that is the whole point.
-        assert!(
-            !content.contains("link \"net_server.so\" as net"),
-            "a stand-in organelle must not be linked before the choice:\n{content}"
-        );
-        assert!(content.contains("EuglenaPickOrganelle { alone, held } =>"));
-        assert!(content.contains("send Linked to core get _where"));
-        // Absolute, and the file the lockfile pins — the tidy spelling is
-        // the loader's trick, and a runtime `link` does not get it.
-        assert!(
-            content.contains(&format!(
-            "send EuglenaPickOrganelle {{ alone = \"{}\", held = \"{}\" }} to this get _pick_net",
-            installed[0].display(),
-            installed[1].display()
-        )),
-            "{content}"
-        );
-        assert!(content.contains("net = _pick_net.organelle"));
-
-        // And the alias is still the alias: one config block, emitted to the
-        // name, whichever organelle ended up behind it.
-        assert!(content.contains("send Config { port = \"8080\" } to net get _cfg_net"));
-
-        // The choice has to be made before anything is emitted to the name.
-        let pick = content.find("net = _pick_net.organelle").unwrap();
-        let cfg = content.find("send Config").unwrap();
-        assert!(
-            pick < cfg,
-            "the organelle is configured before it exists:\n{content}"
-        );
+        let door = ["door.gene.code".to_string()];
+        let alone = generate_main_code(&m, &door, &root, EnvMode::Baked).unwrap();
+        assert!(alone.contains("link \"net_server\" as net\n"), "{alone}");
+        assert!(!alone.contains("use net"), "{alone}");
+        let held = generate_main_code(&m, &door, &root, EnvMode::Held).unwrap();
+        assert!(held.contains("link \"membrane\" as net\n"), "{held}");
+        assert!(held.contains("    use net for net\n"), "{held}");
+        for content in [alone, held] {
+            assert!(content.contains("send Config { port = \"8080\" } to net get _cfg_net"));
+        }
     }
 
     /// One `config` block is emitted for whichever organelle gets linked, so
@@ -1235,18 +1086,6 @@ mod tests {
             err.contains("odd"),
             "the error should name the stand-in: {err}"
         );
-    }
-
-    /// Ordinary organelles are untouched by any of this — no picker, no
-    /// handler, nothing generated that was not generated before.
-    #[test]
-    fn generate_without_a_stand_in_generates_no_picker() {
-        let m = make_manifest("plain", &[("term", "organelles/term.so")]);
-        let root = tmp_root("no_picker");
-        let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
-        assert!(content.contains("link \"organelles/term.so\" as term"));
-        assert!(!content.contains("EuglenaPickOrganelle"));
-        assert!(!content.contains("Linked"));
     }
 
     #[test]
@@ -1615,7 +1454,7 @@ mod tests {
             full("jwt", serde_json::json!({ "secret": "sh" }), None),
         );
         let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
-        assert!(content.contains("link \"jwt.so\" as auth"));
+        assert!(content.contains("link \"jwt\" as auth"));
         assert!(content.contains("send Config { secret = \"sh\" } to auth get _cfg_auth"));
     }
 

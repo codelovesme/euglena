@@ -1,14 +1,13 @@
 | The diagram gene, exercised as a fixture: a flow of three steps — sizes
 | in proportion to their milliseconds, colours by ok, a duration said the
-| way a person would. `Palette` is stubbed here rather than linked: the
-| real one reads the theme from a browser's storage, and there is none.
+| way a person would. The palette is the fixture's own: the real
+| one reads the theme from a browser's storage, and there is none.
 
+link "support/plain_palette.code" as palette_gene
 link "../diagram.gene.code" as diagram_gene
+    use palette_gene for palette_gene
 
 type Holder = { children ∈ Array, … }
-
-Palette =>
-    return Colours { bg = "#fff", panel = "#eee", line = "#ccc", fg = "#000", muted = "#666", health = "#0a0", health_soft = "#efe", danger = "#a00", danger_soft = "#fee" }
 
 send DiagramFlow { steps = [
     { label = "fetch", ms = 4000, ok = true, count = 90 }
