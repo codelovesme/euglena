@@ -13,6 +13,9 @@
 | what is open and hears the presses. Needs the `ui` and `palette` genes. The
 | words for when and where a file is are the `filewords` gene's.
 
+link "palette.gene.code" as palette_gene
+link "ui.gene.code" as ui_gene
+
 | The whole page, over the shell's own bar. `key` tells one page from the
 | next, so nothing of the last one stays.
 FilePageView { key ∈ Any, children ∈ Array } =>
@@ -38,17 +41,17 @@ FilePageBar { back ∈ Any, title ∈ String, under ∈ Any, acts ∈ Array } =>
 
 | "⋯": Rename, then `items` (`UiMenu`'s, the application's own), Download,
 | Open in Drive and Move to trash. An empty press leaves its line out.
-FilePageMore { file ∈ {}, open ∈ Boolean, toggle ∈ Any, items ∈ Array, rename ∈ Any, save ∈ Any, bin ∈ Any } =>
-    emit UiMenuButton { label = "More for this file", open = open, click = toggle } to this get dots
+FilePageMore { file ∈ { _id ∈ String, name ∈ String, … }, open ∈ Boolean, toggle ∈ Any, items ∈ Array of { label ∈ Any, click ∈ Any, danger ∈ Any, icon ∈ Any, href ∈ Any, … }, rename ∈ Any, save ∈ Any, bin ∈ Any } =>
+    send UiMenuButton { label = "More for this file", open = open, click = toggle } to ui_gene get dots
     parts ∈ Array of Any = [dots.value]
     if open
-        lines ∈ Array of Any = []
+        lines ∈ Array of { label ∈ Any, click ∈ Any, danger ∈ Any, icon ∈ Any, href ∈ Any, … } = []
         if rename ≠ null, lines += [{ label = "Rename", click = rename, danger = false, icon = "edit" }]
         lines = lines + items
         if save ≠ null, lines += [{ label = "Download", click = save, danger = false, icon = "download" }]
         lines += [{ label = "Open in Drive", click = null, href = "/drive/files/" + file._id, danger = false, icon = "folder" }]
         if bin ≠ null, lines += [{ label = "Move to trash", click = bin, danger = true, icon = "bin" }]
-        emit UiMenu { label = file.name, items = lines, close = toggle, place = "below-end" } to this get menu
+        send UiMenu { label = file.name, items = lines, close = toggle, place = "below-end" } to ui_gene get menu
         parts = parts + menu.value
     return Node { value = { tag = "div", attrs = { class = "file-page-more" }, children = parts } }
 
@@ -63,31 +66,31 @@ FilePageWait { text ∈ String } =>
     return Node { value = { tag = "p", attrs = { class = "file-page-wait", role = "status" }, children = [text] } }
 
 FilePageRename { name ∈ String, change ∈ Any, cancel ∈ Any, save ∈ Any } =>
-    emit UiInput { name = "file-name", value = name, placeholder = "Name", type = "text", change = change } to this get input
-    emit UiField { label = "Name", control = input.value, hint = null, error = null } to this get field
-    emit UiButton { label = "Cancel", click = cancel, kind = "quiet" } to this get no
-    emit UiButton { label = "Rename", click = save, kind = "primary" } to this get yes
-    emit FilePageSheet { title = "Rename", children = [field.value], foot = [no.value, yes.value], close = cancel, class = "file-page-rename" } to this get sheet
+    send UiInput { name = "file-name", value = name, placeholder = "Name", type = "text", change = change } to ui_gene get input
+    send UiField { label = "Name", control = input.value, hint = null, error = null } to ui_gene get field
+    send UiButton { label = "Cancel", click = cancel, kind = "quiet" } to ui_gene get no
+    send UiButton { label = "Rename", click = save, kind = "primary" } to ui_gene get yes
+    send FilePageSheet { title = "Rename", children = [field.value], foot = [no.value, yes.value], close = cancel, class = "file-page-rename" } to this get sheet
     return sheet
 
 | A sheet only as tall as what is in it.
 FilePageSheet { title ∈ String, children ∈ Array, foot ∈ Array, close ∈ Any, class ∈ String } =>
-    emit UiSheet { title = title, body = [{ tag = "div", attrs = { class = "file-page-pad" }, children = children }], foot = foot, close = close } to this get sheet
+    send UiSheet { title = title, body = [{ tag = "div", attrs = { class = "file-page-pad" }, children = children }], foot = foot, close = close } to ui_gene get sheet
     return Node { value = sheet.value + { attrs = { class = "ui-overlay ui-sheet-overlay file-page-sheet " + class } } }
 
 | Asked only when something uses the file: `uses` as Drive's `InUse` has them.
-FilePageBin { title ∈ String, uses ∈ Array, yes ∈ Any, no ∈ Any } =>
+FilePageBin { title ∈ String, uses ∈ Array of { app ∈ String, label ∈ Any, … }, yes ∈ Any, no ∈ Any } =>
     refs = []
     loop one over uses
         app_name = "Keepsake"
         if one.app = "todo", app_name = "To Do"
         refs += [{ label = one.label, note = app_name }]
-    emit UiConfirmPopup { title = title, subject = null, note = "In the trash it stops showing where it is used:", yes = "Move to trash", yes_click = yes, no = no, refs = refs, icon = "bin" } to this get popup
+    send UiConfirmPopup { title = title, subject = null, note = "In the trash it stops showing where it is used:", yes = "Move to trash", yes_click = yes, no = no, refs = refs, icon = "bin" } to ui_gene get popup
     return popup
 
 | The rules of all of it, added to `UiBaseStyles`'.
 FilePageStyles =>
-    emit Palette to this get c
+    send Palette to palette_gene get c
     return FilePageRules {
         value = {
             | As tall as what the keyboard leaves of the screen (`--seen-*`, the

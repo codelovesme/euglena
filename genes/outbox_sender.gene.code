@@ -1,0 +1,9 @@
+| Where the outbox sends, until an application says: nowhere. Every item
+| "could not be sent", so it stays in the line and is tried again.
+|
+| An application's own `src/outbox_sender.gene.code` takes this one's place
+| (euglena writes the `use` for it); this one is there so that the outbox can
+| be read, checked and built alone.
+
+OutboxDeliver { item ∈ Object } =>
+    return Asked { id = 0 }

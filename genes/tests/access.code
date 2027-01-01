@@ -4,7 +4,7 @@
 | for this one's. Only the handlers that touch no `store` and no `auth`
 | are driven: a fixture here runs with no modules at all.
 
-link "../access.gene.code"
+link "../access.gene.code" as access_gene
 
 drawn = 0
 
@@ -13,48 +13,53 @@ AccessChanged =>
     return Drawn
 
 | Nothing known before the answer.
-emit AccessOf { class = "ListFeedback" } to this get before
+send AccessOf { class = "ListFeedback" } to access_gene get before
 assert before.answer = ""
 
 | A visitor asks through auth's open door.
-emit AccessRequest { app = "feedback", classes = ["SendFeedback", "ListFeedback"], token = "" } to this get visitor
+send AccessRequest { app = "feedback", classes = ["SendFeedback", "ListFeedback"], token = "" } to access_gene get visitor
 assert visitor.particle._class = "Open"
 assert visitor.particle.particle._class = "MayIUse"
 assert visitor.particle.particle.app = "feedback"
 
 | Signed in: the token rides on an Impulse.
-emit AccessRequest { app = "feedback", classes = ["ListFeedback"], token = "t0k" } to this get reader
+send AccessRequest { app = "feedback", classes = ["ListFeedback"], token = "t0k" } to access_gene get reader
 assert reader.particle._class = "Impulse"
 assert reader.particle.token = "t0k"
 
-| The answer arrives, the page is asked to draw, and each class has its word.
-emit AccessAnswer { app = "feedback", items = [{ class = "SendFeedback", answer = "allowed" }, { class = "ListFeedback", answer = "sign_in" }] } to this
-assert drawn = 1
-emit AccessOf { class = "SendFeedback" } to this get send
-assert send.answer = "allowed"
-emit AccessOf { class = "ListFeedback" } to this get list
+| The answer arrives, and each class has its word.
+send AccessAnswer { app = "feedback", items = [{ class = "SendFeedback", answer = "allowed" }, { class = "ListFeedback", answer = "sign_in" }] } to access_gene
+send AccessOf { class = "SendFeedback" } to access_gene get sending
+assert sending.answer = "allowed"
+send AccessOf { class = "ListFeedback" } to access_gene get list
 assert list.answer = "sign_in"
-emit AccessOf { class = "Nothing" } to this get unknown
+send AccessOf { class = "Nothing" } to access_gene get unknown
 assert unknown.answer = ""
 
 | An answer about another application changes nothing.
-emit AccessAnswer { app = "todo", items = [{ class = "SendFeedback", answer = "not_allowed" }] } to this
-assert drawn = 1
-emit AccessOf { class = "SendFeedback" } to this get still
+send AccessAnswer { app = "todo", items = [{ class = "SendFeedback", answer = "not_allowed" }] } to access_gene
+send AccessOf { class = "SendFeedback" } to access_gene get still
 assert still.answer = "allowed"
 
 | A refusal on the plan is the way to the Plan page; any other is said as is.
-emit AccessRefusal { reason = "upgrade needed" } to this get not_on_plan
+send AccessRefusal { reason = "upgrade needed" } to access_gene get not_on_plan
 assert not_on_plan.upgrade
 assert not_on_plan.href = "/id/plan"
 assert not_on_plan.label = "Upgrade"
-emit AccessRefusal { reason = "limit reached" } to this get used_up
+send AccessRefusal { reason = "limit reached" } to access_gene get used_up
 assert used_up.upgrade
 assert used_up.text = "You have used what your plan includes for now."
-emit AccessRefusal { reason = "admin access required" } to this get other
+send AccessRefusal { reason = "admin access required" } to access_gene get other
 assert not other.upgrade
 assert other.text = "admin access required"
 assert other.href = ""
-emit AccessRefusal { reason = null } to this get nothing
+send AccessRefusal { reason = null } to access_gene get nothing
 assert not nothing.upgrade
 assert nothing.text = ""
+
+| The page is told to draw once: for its own answer, and not for the other.
+AllHeard =>
+    assert drawn = 1
+    return Done
+
+emit AllHeard

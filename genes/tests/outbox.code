@@ -1,0 +1,43 @@
+| The outbox gene, exercised as a fixture: what the service does not take
+| stays in the line, in order, and is there again after a reload.
+
+link "support/browser_storage.code" as store
+link "support/post.code" as post
+link "../outbox.gene.code" as outbox_gene
+    use store for store
+    use post for outbox_sender_gene
+
+send OutboxOpen { key = "ada" } to outbox_gene
+send Outbox to outbox_gene get empty
+assert empty.state = "" and empty.waiting = 0
+
+| One goes, the next waits for it.
+send OutboxPost { item = { n = 1 } } to outbox_gene
+send OutboxPost { item = { n = 2 } } to outbox_gene
+send Posted to post get first
+assert first.items = [{ n = 1 }]
+send Outbox to outbox_gene get two
+assert two.state = "saving" and two.waiting = 2 and two.sending
+
+send OutboxDelivered { id = 99 } to outbox_gene get other
+assert not other.mine
+send OutboxDelivered { id = 1 } to outbox_gene get done
+assert done.mine and done.more
+send Posted to post get second
+assert second.items = [{ n = 1 }, { n = 2 }]
+
+| One that could not be sent is kept.
+send Stop to post
+send OutboxUndelivered { id = 2 } to outbox_gene get lost
+assert lost.mine
+send Outbox to outbox_gene get waits
+assert waits.state = "failed" and waits.waiting = 1
+
+| The page again: the line is read from the storage and sent.
+send Start to post
+link new "../outbox.gene.code" as reloaded
+    use store for store
+    use post for outbox_sender_gene
+send OutboxOpen { key = "ada" } to reloaded
+send Posted to post get third
+assert third.items[2] = { n = 2 }

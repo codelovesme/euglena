@@ -8,7 +8,7 @@ Store { key ∈ String, value ∈ Any, collection ∈ String } =>
     rows = kept + [{ _id = key, value = value }]
     return StoreResult { key = key }
 
-Find { collection ∈ String } =>
+Find { collection ∈ String, … } =>
     return FindResult { items = rows }
 
 Delete { key ∈ String, collection ∈ String } =>

@@ -1,0 +1,10 @@
+| A browser's storage, for as long as the fixture runs.
+
+kept = {}
+
+Set { key ∈ String, value ∈ String } =>
+    kept = kept + { "$key" = value }
+    return Stored
+
+Get { key ∈ String } =>
+    return Value { value = kept[key] }

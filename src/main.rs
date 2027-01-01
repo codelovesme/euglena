@@ -4,6 +4,7 @@ mod codegen;
 mod config;
 mod doctor;
 mod exec;
+mod gene_links;
 mod genes;
 mod hosting;
 mod init;

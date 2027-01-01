@@ -148,12 +148,10 @@ impl App {
         (out.status.success(), combined)
     }
 
-    fn installed(&self, name: &str, version: &str) -> PathBuf {
+    fn installed(&self, name: &str) -> PathBuf {
         self.root
             .join(".code")
             .join("genes")
-            .join(name)
-            .join(version)
             .join(format!("{name}.gene.code"))
     }
 
@@ -189,8 +187,8 @@ fn a_gene_is_installed_pinned_and_linked_before_the_app_s_own() {
     let (ok, out) = app.euglena(&["install", "palette", "--gene"]);
     assert!(ok, "install --gene failed:\n{out}");
 
-    // The bytes land under a path naming the gene and its version.
-    let installed = app.installed("palette", "9.9.9");
+    // The bytes land beside the other genes, whatever the version.
+    let installed = app.installed("palette");
     assert!(installed.is_file(), "not written to {installed:?}:\n{out}");
     assert_eq!(fs::read_to_string(&installed).unwrap(), PALETTE);
 
@@ -216,7 +214,7 @@ fn a_gene_is_installed_pinned_and_linked_before_the_app_s_own() {
     assert!(ok, "run should regenerate the entry:\n{out}");
     let entry = app.entry();
     let gene_link = entry
-        .find("link \".code/genes/palette/9.9.9/palette.gene.code\"")
+        .find("link \".code/genes/palette.gene.code\"")
         .unwrap_or_else(|| panic!("the installed gene is not linked:\n{entry}"));
     let own_link = entry
         .find("link \"src/")
@@ -278,7 +276,7 @@ fn a_gene_edited_in_place_is_refused() {
     assert!(app.euglena(&["install", "palette", "--gene"]).0);
     assert!(app.euglena(&["run"]).0);
     fs::write(
-        app.installed("palette", "9.9.9"),
+        app.installed("palette"),
         "Palette =>\n    return Colours { bg = \"#ffffff\" }\n",
     )
     .unwrap();
@@ -310,7 +308,7 @@ fn bytes_that_do_not_match_the_published_digest_are_refused() {
         "and should say why:\n{out}"
     );
     assert!(
-        !app.installed("palette", "9.9.9").exists(),
+        !app.installed("palette").exists(),
         "nothing should be left behind"
     );
     app.cleanup();
@@ -367,7 +365,7 @@ fn uninstalling_a_gene_undeclares_unpins_and_removes_it() {
         .root
         .join(".code")
         .join("genes")
-        .join("palette")
+        .join("palette.gene.code")
         .exists());
 
     // And the entry stops linking it, rather than failing on a file that is gone.
@@ -399,9 +397,7 @@ fn a_described_gene_installs_and_keeps_its_description() {
     let (ok, out) = app.euglena(&["install", "palette", "--gene"]);
     assert!(ok, "install failed:\n{out}");
     assert_eq!(app.lock()["genes"]["palette"]["sha256"], sum);
-    let kept = app
-        .installed("palette", "9.9.9")
-        .with_file_name("palette.gene.json");
+    let kept = app.installed("palette").with_file_name("palette.gene.json");
     assert_eq!(fs::read_to_string(kept).unwrap(), description);
     app.cleanup();
 }
@@ -440,7 +436,10 @@ fn an_unreadable_description_leaves_the_existing_pin() {
         assert!(!ok, "a bad description was accepted: {entry}");
         assert!(out.contains(said), "expected '{said}' in:\n{out}");
         assert_eq!(app.lock(), before, "the pin moved for: {entry}");
-        assert!(!app.installed("palette", "10.0.0").exists());
+        assert_eq!(
+            fs::read_to_string(app.installed("palette")).unwrap(),
+            PALETTE
+        );
     }
     app.cleanup();
 }
@@ -462,7 +461,7 @@ fn a_build_fetches_a_pinned_gene_the_checkout_does_not_have() {
         out.contains("pinned but not installed"),
         "and say so:\n{out}"
     );
-    assert!(app.installed("palette", "9.9.9").is_file());
+    assert!(app.installed("palette").is_file());
     assert_eq!(
         app.lock()["genes"]["palette"],
         pinned,
@@ -534,6 +533,67 @@ fn a_pin_newer_than_this_euglena_is_refused_and_kept() {
     app.cleanup();
 }
 
+/// A gene links the genes it uses, which stand beside it. Installing it
+/// installs them, and the entry links them too. One the application has its
+/// own of is given to the gene in the stand-in's place.
+#[test]
+fn what_a_gene_links_is_installed_with_it() {
+    let app = App::new("needs");
+    app.publish("palette", "9.9.9", PALETTE);
+    app.publish("post", "9.9.9", "Deliver =>\n    return Asked { id = 0 }\n");
+    app.publish(
+        "page",
+        "9.9.9",
+        "link \"palette.gene.code\" as palette_gene\nlink \"post.gene.code\" as post_gene\n",
+    );
+    let own = app.root.join("src/post.gene.code");
+    fs::write(&own, "Deliver =>\n    return Asked { id = 7 }\n").unwrap();
+
+    let (ok, out) = app.euglena(&["install", "page", "--gene"]);
+    assert!(ok, "install failed:\n{out}");
+    for name in ["page", "palette", "post"] {
+        assert!(app.installed(name).is_file(), "no {name}:\n{out}");
+        assert_eq!(app.lock()["genes"][name]["version"], "9.9.9");
+    }
+    // The manifest says what was asked for, not what came along.
+    assert_eq!(app.manifest()["genes"], serde_json::json!(["page"]));
+
+    let (ok, out) = app.euglena(&["run"]);
+    assert!(ok, "run failed:\n{out}");
+    let entry = app.entry();
+    assert!(
+        entry.contains("link \".code/genes/palette.gene.code\" as palette_gene\n"),
+        "{entry}"
+    );
+    assert!(
+        entry.contains(
+            "link \"src/post.gene.code\" as post_gene\n\
+             link \".code/genes/page.gene.code\" as page_gene\n    use post_gene for post_gene\n"
+        ),
+        "{entry}"
+    );
+    assert!(!entry.contains(".code/genes/post"), "{entry}");
+    app.cleanup();
+}
+
+/// Every gene is linked by its file's name, so the application's own may not
+/// have the name of a shared one it asked for: said before anything is built.
+#[test]
+fn an_own_gene_with_the_name_of_an_asked_for_one_is_refused() {
+    let app = App::new("same-name");
+    app.publish("palette", "9.9.9", PALETTE);
+    assert!(app.euglena(&["install", "palette", "--gene"]).0);
+    fs::write(app.root.join("src/palette.gene.code"), PALETTE).unwrap();
+
+    let (ok, out) = app.euglena(&["run"]);
+    assert!(!ok, "it ran:\n{out}");
+    assert!(
+        out.contains(".code/genes/palette.gene.code and src/palette.gene.code have the same name"),
+        "{out}"
+    );
+    app.cleanup();
+}
+
 /// A pin moves to another version only when asked: `--upgrade`.
 #[test]
 fn only_upgrade_moves_a_gene_pin_to_another_version() {
@@ -553,6 +613,6 @@ fn only_upgrade_moves_a_gene_pin_to_another_version() {
     let (ok, out) = app.euglena(&["install", "--upgrade"]);
     assert!(ok, "--upgrade should move the pin:\n{out}");
     assert_eq!(app.lock()["genes"]["palette"]["version"], "9.9.10");
-    assert!(app.installed("palette", "9.9.10").is_file());
+    assert!(app.installed("palette").is_file());
     app.cleanup();
 }

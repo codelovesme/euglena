@@ -119,7 +119,7 @@ With a name, it also keeps the manifest in step, which is the whole reason it
 wraps `code install`. A module already declared is not declared twice — that
 would be a second organelle, and a module has state, so two names are two of
 them; ask for that with `--as`. An alias already naming something else is
-refused rather than repointed, since every `emit ... to <alias>` means it.
+refused rather than repointed, since every `send ... to <alias>` means it.
 
 Either way the manifest says which bytes to fetch: an app whose `"runtime"`
 is `"web"` gets the browser's archive rather than the machine's library,
@@ -253,11 +253,33 @@ cdlvsm euglena uninstall srv           # the ALIAS — `code uninstall` is the o
 `install` fetches the module via `code install` (bytes land in this project's
 `.code/modules/`, pinned by sha256 in `.code/lock.json`) and records the
 alias. At generate time euglena checks the module name against that lockfile
-and writes `link "<name>.<ext>" as <alias>` — `link "console.so" as con`,
-not the platform-suffixed asset `code install` laid down
-(`console-linux-x86_64.so`). `code`'s loader maps the tidy spelling back to
-the pinned asset through the same lockfile. A declared organelle with no lock
-entry fails generation with the fix: `euglena install <name>`.
+and writes `link "console" as con`. A declared organelle with no lock entry
+fails generation with the fix: `euglena install <name>`.
+
+**A gene links the organelles it uses**, by their modules' names:
+
+```code
+link "mongodb" as store
+
+Keep { value ∈ Any } =>
+    send Store { key = "one", value = value } to store get kept
+    return kept
+```
+
+One module is one in the whole application, whichever gene links it, so this is
+the `store` the manifest configured, and a gene can be read, checked and built
+alone. Call it what the manifest calls it: where the two would not be the same,
+the entry says under the gene's link that it is to use the application's:
+
+- a module the manifest declares twice (`"ai"` and `"ears"`, both `localai`):
+  the second is a `link new`, and each gene gets the one it calls by its name;
+- an organelle in its mock (`EUGLENA_MOCK_MODE`), or in its `hosted` stand-in;
+- one linked by a path.
+
+```code
+link "src/voice.gene.code" as voice_gene
+    use ears for ears
+```
 
 `install` / `uninstall` / `list` are `cdlvsm`'s and `code`'s three words, on
 purpose — one vocabulary across the family. What differs is the argument, and
@@ -268,8 +290,9 @@ alias the manifest is keyed by and `euglena list` prints. `uninstall` needs
 A reference containing `/` or ending `.so`/`.code` is treated as a literal
 path instead — an escape hatch for a vendored or locally-built organelle.
 
-A `config` block, if given, becomes `emit <Setup> { … } to <alias> get
-_cfg_<alias>` right after the links — where `<Setup>` is the particle the
+A `config` block, if given, becomes `send <Setup> { … } to <alias> get
+_cfg_<alias>` right after the links, with a question about a failure under it,
+so an organelle that could not be set up does not end the application — where `<Setup>` is the particle the
 module names for its configuration (`Config` for most, `Listen` for
 `http_server`), read from its `module.json` via `.code/lock.json`. A
 `config` block on a *stateless* module (`crypto`, `strings`, …) is a
@@ -280,10 +303,21 @@ since there is no lockfile row to read.
 ### Genes
 
 An organelle is `code`'s: a native artifact with an ABI, reached through an
-alias. A **gene** is euglena's: `.code` source whose handlers join the one
-program-wide table, exactly as `src/*.gene.code` do. So a shared palette, a
-shared clock, a shared anything is written once and installed, rather than
-copied into every application that wants it.
+alias. A **gene** is euglena's: `.code` source. Who uses one links it by its
+file, an application's own or an installed one alike:
+
+```code
+link "tasks.gene.code" as tasks_gene
+link "../.code/genes/palette.gene.code" as palette_gene
+
+Draw =>
+    send Palette to palette_gene get colours
+    return Drawn { colours = colours }
+```
+
+So a shared palette, a shared clock, a shared anything is written once and
+installed, rather than copied into every application that wants it. The entry
+links every gene of the application, so one that only hears events is there too.
 
 ```json
 {
@@ -303,44 +337,48 @@ cdlvsm euglena uninstall palette        # undeclare, unpin, remove
 `euglena install palette` means the gene.
 
 **Source, not a compiled artifact, and that is not a compromise.** A
-`.so`/`.a`/`.wasm` *is* a module: its handlers are reachable only through an
-alias, which is the one thing a gene must not have. Source also has no
+`.so`/`.a`/`.wasm` stands behind a wall of its own: what it needs of the
+application it would have to ask its host for. Source also has no
 per-platform matrix — one file serves a native build, a browser build and a
 held one alike.
 
 The genes that ship today:
 
-| gene | what it is | asks of the application |
+| gene | what it is | links, and what an application does with it |
 |---|---|---|
-| `palette` | the workspace's colours, both themes, read from `ui:theme` | a `store` alias |
+| `palette` | the workspace's colours, both themes, read from `ui:theme` | `storage` |
 | `diagram` | a flow of steps drawn as a `dom` value — boxes left to right joined by arrows, widths by duration, colours by outcome; Mermaid's flowchart look with nothing to parse | the `palette` gene (`Palette`); `DiagramFlow { steps } → Node { value, styles }` |
-| `outbox` | changes not yet at the service: a line sent one at a time, kept through no network and a reload, with one word — saving, saved, failed — for the toolbar | `store`, `json`, `clock`, `arrays` aliases (arrays supplies Length); `OutboxDeliver { item }` and `OutboxChanged` handlers; `OutboxDelivered` / `OutboxRejected` / `OutboxUndelivered { id }` called from wherever answers land |
+| `outbox` | changes not yet at the service: a line sent one at a time, kept through no network and a reload, with one word — saving, saved, failed — for the toolbar | `storage`, `json`, `timer`, `arrays`; a gene of the application's `src/outbox_sender.gene.code` that answers `OutboxDeliver { item }` takes the place of the stand-in `outbox_sender` that comes with it; `OutboxChanged` is emitted for whoever draws it; `OutboxDelivered` / `OutboxRejected` / `OutboxUndelivered { id }` called from wherever answers land |
 | `ui` | the workspace's components — buttons, icon buttons, the bin that asks first, segmented tabs, chips, fields, cards with a meaning stripe, section heads, the status line, empty states, a dialog and a confirm popup, bars and sparklines — and `UiBaseStyles`, the one stylesheet for all of them; pure: values and presses in, a `dom` element out | the `palette` gene (`Palette`, `Metrics`); every handler `Ui…`; an app renders `styles = UiBaseStyles + its own` |
-| `where` | where the reader is — the place, the open page, a search — in one record of the application's, kept on the device per reader, so it opens again where it was left after the phone has thrown it away; a page added later is kept with it | `store`, `json` aliases; the application draws its page from that record alone and calls `WhereBack { app, start } → WhereWas { where }` as it wakes and `WhereKeep { app, where }` in its Draw |
-| `versions` | a stored program (a rule, a saved plasmid) keeps every version: saving adds one and deactivates the last, deleting deactivates, restoring makes an old source the new active version; each records `created_at` | no alias; `VersionsRead { name } → VersionsHeld { versions }` and `VersionsWrite { name, versions } → VersionsWritten` handlers over the application's own store |
+| `where` | where the reader is — the place, the open page, a search — in one record of the application's, kept on the device per reader, so it opens again where it was left after the phone has thrown it away; a page added later is kept with it | `storage`, `json`; the application draws its page from that record alone and calls `WhereBack { app, start } → WhereWas { where }` as it wakes and `WhereKeep { app, where }` in its Draw |
+| `versions` | a stored program (a rule, a saved plasmid) keeps every version: saving adds one and deactivates the last, deleting deactivates, restoring makes an old source the new active version; each records `created_at` | `VersionsRead { name } → VersionsHeld { versions }` and `VersionsWrite { name, versions } → VersionsWritten` in a gene of the application's called `src/versions_store.gene.code`, which takes the place of the stand-in `versions_store` that comes with it and keeps them in memory |
+| `migrations` | a change to what an application has kept (a field renamed, stored programs in a new writing), done once: at the first start of a new version the steps nobody took yet are taken in order, each written down as it is done; one that fails is taken again | `MigrationsWanted → MigrationsAre { ids }`, `Migrate { id } → Migrated { note }`, `MigrationsRead → MigrationsHeld { done }` and `MigrationsWrite { done } → MigrationsWritten` in `src/migration_steps.gene.code`, which takes the place of the stand-in `migration_steps`; the application sends `MigrationsRun` when its store is open |
 
-A gene's handlers share the program's one table, so a gene owns a prefix
-(`Outbox…`) rather than a plain word an application is likely to have.
+A gene owns a prefix (`Outbox…`) rather than a plain word an application is
+likely to have: an event is heard by everyone who handles its name.
+
+Installing a gene installs the genes it links. One that needs something only
+an application can say comes with a stand-in for it, a gene too, so that it can
+be read, checked and built without one. An application's own gene of that name
+in `src/` is used instead of the stand-in.
 
 Genes live in this repository (`genes/*.gene.code`), are published as release
 artifacts beside the CLI, and carry euglena's own version: an application
 holding euglena 0.3.0 and `palette 0.3.0` never has to ask whether the two
 agree. `install` fetches the metadata, checks the bytes against the sha256 it
-publishes, writes them to `.code/genes/<name>/<version>/`, and pins them in
+publishes, writes them to `.code/genes/`, side by side, and pins them in
 `.code/lock.json` — in a `genes` section of its own, beside but not among the
 modules, because the two are different kinds of thing.
 
 At generate time euglena verifies the installed bytes against that pin again
 — a gene edited in place is refused, not quietly compiled in — and links the
-installed ones **before** `src/*.gene.code`, so an application reads its own
-last. There is no namespace, so a name defined by both a gene and the
-application is refused before the program runs. The pin is written into the
-entry as a comment:
+installed ones **before** `src/*.gene.code`, but for one that is given a gene
+of the application's. The pin is written into the entry as a comment:
 
 ```
 | gene palette@0.3.0 sha256:81373a59b1c2
-link ".code/genes/palette/0.3.0/palette.gene.code"
-link "src/nucleus.gene.code"
+link ".code/genes/palette.gene.code" as palette_gene
+link "src/nucleus.gene.code" as nucleus_gene
 ```
 
 That line is what makes a republished gene visible. Without it the entry
@@ -408,7 +446,7 @@ euglena reads, a malformed field, or a field that belongs to someone's
 saved copy (below) is refused at `install` before anything is written, and
 the pin already in `.code/lock.json` stays as it was. Unknown fields are
 kept. The installed description lands beside its bytes, in
-`.code/genes/<name>/<version>/<name>.gene.json`.
+`.code/genes/<name>.gene.json`.
 
 **A package is not a saved copy.** One owner's saved program is an
 *instance* record that holds a package:
@@ -452,16 +490,14 @@ back.
 }
 ```
 
-One manifest, one build, both lives. The alias is the same, the particles are
-the same, the `config` block is the same — **no gene changes anything**. Only
-the organelle behind the name differs, and euglena picks it while the
-application starts, by asking `code` whether a host is holding it.
+One manifest, both lives. The alias is the same, the particles are the same,
+the `config` block is the same — **no gene changes anything**. Only the
+organelle behind the name differs: a build that is to be held
+(`euglena build --target shared`) links the stand-in, every other the module.
 
 Both sides have to answer the same setup particle, since one `config` block
 is emitted for whichever gets linked; a mismatch is a generation error rather
 than a surprise in whichever of the two lives you did not test.
-
-Needs **code >= 1.8.0** — see [Requiring a `code` version](#requiring-a-code-version).
 
 `${VAR}` in a `config` value interpolates from the environment (loaded from
 a `.env` file next to `manifest.json`, if present) — so secrets stay out of

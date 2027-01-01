@@ -71,7 +71,7 @@ Tests that pin all of this: `tests/entry_drift.rs`, `tests/delegation.rs`,
 
 ## Version floors
 
-`MIN_CODE_VERSION` in `src/exec.rs` is currently **(1, 8, 0)** — the first
+`MIN_CODE_VERSION` in `src/exec.rs` is currently **(3, 0, 0)** — the first
 release that speaks the entry euglena writes. `exec::VersionNeed` takes the max
 of that baseline, an optional per-command floor, and the manifest's own ask, and
 the error message says **which of the three** raised the bar.
@@ -94,14 +94,20 @@ a real alias does not delete bytes mock mode still needs.
 `src/genes.rs` is the package manager for shared genes — the palette and
 whatever follows it. The rules that are load-bearing, and each one's reason:
 
-- **A gene is `.code` source, never a compiled artifact.** A `.so`/`.a`/`.wasm`
-  *is* a module: its handlers are reachable only through an alias, and an alias
-  is the one thing a gene must not have. This is not a shipping convenience and
-  should not be "upgraded" later.
-- **No namespace, no alias.** A gene's handlers join the one program-wide table
-  exactly as `src/*.gene.code` do. A name defined twice is a refusal before the
-  program runs; that is the intended behaviour, not a gap.
-- **Installed genes link before `src/`**, so an application reads its own last.
+- **A gene is `.code` source, never a compiled artifact**: one file serves a
+  native build, a browser build and a held one alike.
+- **A gene links what it uses** (Code 3.0), organelles by their modules' names
+  and genes by their files, and is checked and built alone. CI of any
+  application can run `code check` on each `src/*.gene.code` by itself. What the
+  entry adds (`use … for …`) is `src/gene_links.rs`: only where the gene's link
+  and the application's would be two different things.
+- **Installed genes stand side by side in `.code/genes/`**, no version in the
+  path, so they link each other by file name, in this repository and installed.
+- **What only an application can say has a stand-in gene** (`outbox_sender`,
+  `versions_store`, `migration_steps`), installed with the gene that links it and replaced by the
+  application's `src/` gene of the same name.
+- **Installed genes link before `src/`**, but for one that is given a gene of
+  the application's.
 - **The pin goes in the entry body**, as `| gene <name>@<ver> sha256:<12>`.
   Without it the entry names only a path, so a gene republished at the same
   version leaves the generated text identical and every application reports
@@ -191,9 +197,8 @@ Codex and Claude Code may be working these repos simultaneously.
 
 ## Length migration (ticket 130, unreleased)
 
-The source outbox gene now asks arrays.Length, not core.Length. Consumers must
-provide an arrays alias and matching module pin before linking this gene;
-store/json/clock remain its other aliases. The diagram fixture observes exact
+The source outbox gene now asks arrays.Length, not core.Length. Consumers need
+the arrays module's pin, beside storage, json and timer. The diagram fixture observes exact
 array boundaries, avoiding an unrelated runtime module dependency. The gene is
 not republished by this change. my-euglena-apps/tools/install-length-modules.py
 uses a file:// gene registry to install/hash-pin the local outbox alongside

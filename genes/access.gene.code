@@ -32,20 +32,18 @@
 |
 | so asking is two lines in the application:
 |
-|   emit AccessRequest { app = "feedback", classes = [...], token = held } to this get request
-|   emit Send { particle = request.particle } to auth
+|   send AccessRequest { app = "feedback", classes = [...], token = held } to this get request
+|   send Send { particle = request.particle } to auth
 |
-| and one is the application's to write, which this gene calls when the
-| answer arrives:
+| and when the answer arrives this gene emits `AccessChanged`, which an
+| application hears to draw again, if it wants to.
 |
-|   AccessChanged       draw again
-|
-| `AccessAnswer` is auth's reply, landing here by its class. Every handler
-| begins with `Access` because a gene's handlers join the program-wide
-| table. No aliases needed.
+| `AccessAnswer` is auth's reply, landing here by its class. No aliases needed.
+
+type AccessItem = { class ∈ String, answer ∈ String, … }
 
 access_app = ""
-access_items = []
+access_items ∈ Array of AccessItem = []
 
 | What goes to auth: through its open door for a visitor, with the token
 | for a reader who is signed in. The application sends it.
@@ -56,13 +54,13 @@ AccessRequest { app ∈ String, classes ∈ Array, token ∈ String } =>
         return AccessRequested { particle = Open { particle = asked } }
     return AccessRequested { particle = Impulse { token = token, particle = asked } }
 
-AccessAnswer { app ∈ Any, items ∈ Any } =>
+AccessAnswer { app ∈ Any, items ∈ Array of AccessItem ∪ Null, … } =>
     if app ≠ access_app
         return AccessNoted
-    if items ∉ Array
+    if items = null
         return AccessNoted
     access_items = items
-    emit AccessChanged to this
+    emit AccessChanged
     return AccessNoted
 
 AccessOf { class ∈ String } =>

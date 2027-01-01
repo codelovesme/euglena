@@ -2,5 +2,6 @@
 site/dist/
 genes/tests/support/*.so
 genes/tests/support/*.o
+genes/tests/support/*.json
 genes/tests/support/*.a
 genes/tests/support/*.a.libs

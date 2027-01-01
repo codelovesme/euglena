@@ -78,20 +78,29 @@ jobs:
       # it compiles it in.
       # `euglena describe` reads what each gene emits to through `code
       # handlers`, so the registry's descriptions carry derived bindings.
-      - name: Download code (v2.26.0)
+      - name: Download code (v3.0.0)
         run: |
           set -euo pipefail
           curl -sSfL -o "$RUNNER_TEMP/code.tar.gz" \
-            https://github.com/codelovesme/code/releases/download/v2.26.0/code-v2.26.0-x86_64-linux.tar.gz
+            https://github.com/codelovesme/code/releases/download/v3.0.0/code-v3.0.0-x86_64-linux.tar.gz
           # Outside the workspace: the release uploads every *.tar.gz here.
           tar -xzf "$RUNNER_TEMP/code.tar.gz" -C "$RUNNER_TEMP"
-          target/release/euglena code set "$RUNNER_TEMP/code-v2.26.0-x86_64-linux/code"
+          target/release/euglena code set "$RUNNER_TEMP/code-v3.0.0-x86_64-linux/code"
+
+      # A gene links the modules it uses, so they have to be there.
+      - name: Install the modules the genes use
+        run: |
+          set -euo pipefail
+          CODE="$RUNNER_TEMP/code-v3.0.0-x86_64-linux/code"
+          for module in arrays json math membrane mongodb strings time timer; do
+            "$CODE" install "$module" --global
+          done
+          "$CODE" install storage --global --platform wasm32
 
       - name: Package the genes
         run: |
           set -euo pipefail
-          # The tag without its `v`, matching Cargo's version and so the
-          # `.code/genes/<name>/<version>/` an install lays down.
+          # The tag without its `v`, matching Cargo's version.
           version="${{ steps.version.outputs.version }}"
           version="${version#v}"
           shopt -s nullglob

@@ -1,0 +1,20 @@
+| The steps of an application that has none: nothing to change, and what was
+| done is kept in memory, gone when the program ends.
+|
+| An application's own `src/migration_steps.gene.code` takes this one's place
+| (euglena writes the `use` for it) and keeps it in its database.
+
+migrations_kept = {}
+
+MigrationsWanted =>
+    return MigrationsAre { ids = [] }
+
+Migrate { id ∈ String } =>
+    return Migrated { note = "" }
+
+MigrationsRead =>
+    return MigrationsHeld { done = migrations_kept }
+
+MigrationsWrite { done ∈ Object } =>
+    migrations_kept = done
+    return MigrationsWritten

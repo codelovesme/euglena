@@ -79,11 +79,12 @@ fn init_service_scaffolds_a_listener_and_its_image() {
     assert_eq!(net["config"]["port"], "${PORT}");
     assert_eq!(net["config"]["host"], "${HOST}");
     assert_eq!(manifest["organelles"]["env"], "env");
+    assert_eq!(manifest["organelles"]["con"], "console");
 
     let server = fs::read_to_string(root.join("src/server.gene.code")).unwrap();
-    assert!(server.contains("emit Listen to net"));
+    assert!(server.contains("send Listen to net"));
     let nucleus = fs::read_to_string(root.join("src/nucleus.gene.code")).unwrap();
-    assert!(nucleus.contains("Ping { value } =>"));
+    assert!(nucleus.contains("Ping { value ∈ Any, … } =>"));
 
     let env = fs::read_to_string(root.join(".env")).unwrap();
     assert!(env.contains("HOST=127.0.0.1"));
@@ -165,7 +166,7 @@ fn scaffolded_nucleus_uses_current_syntax() {
         "nucleus gene should use `|` comments, not `--`; got:\n{gene}"
     );
     assert!(
-        gene.contains("EuglenaHasBeenBorn { cell_name } =>"),
+        gene.contains("EuglenaHasBeenBorn { cell_name ∈ String } =>"),
         "handler needs a field list (no schema declarations any more); got:\n{gene}"
     );
     assert!(

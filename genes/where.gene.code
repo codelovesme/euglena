@@ -11,9 +11,9 @@
 |
 | and says two things:
 |
-|   as it wakes   emit WhereBack { app = "gems", start = where } to this get back
+|   as it wakes   send WhereBack { app = "gems", start = where } to this get back
 |                 where = back.where
-|   in its Draw   emit WhereKeep { app = "gems", where = where } to this
+|   in its Draw   send WhereKeep { app = "gems", where = where } to this
 |
 | Going somewhere is changing the record (`where.page = "item"`). So a page
 | added later is kept without anyone thinking of it: there is no other way to
@@ -31,41 +31,44 @@
 | Needs two aliases named as every application here names them: `store`
 | (storage) and `json`. The reader is `id:who`; signed out, nothing is kept.
 
+link "json" as json
+link "storage" as store
+
 | The record as last written, so that drawing again writes nothing.
 where_kept = ""
 
-WhereBack { app ∈ String, start ∈ {} } =>
-    emit WhereKey { app = app } to this get key
+WhereBack { app ∈ String, start ∈ Object } =>
+    send WhereKey { app = app } to this get key
     if key.value = ""
         return WhereWas { where = start }
-    emit Get { key = key.value } to store get kept
+    send Get { key = key.value } to store get kept
     if kept.value ∉ String or kept.value = ""
         return WhereWas { where = start }
-    emit Parse { text = kept.value } to json get read
+    send Parse { text = kept.value } to json get read
     if read ∈ Exception
         return WhereWas { where = start }
-    emit WhereFrom { start = start, kept = read.value } to this get from
+    send WhereFrom { start = start, kept = read.value } to this get from
     return from
 
-WhereKeep { app ∈ String, where ∈ {} } =>
-    emit WhereKey { app = app } to this get key
+WhereKeep { app ∈ String, where ∈ Object } =>
+    send WhereKey { app = app } to this get key
     if key.value = ""
         return Noted
-    emit Stringify { value = where } to json get text
+    send Stringify { value = where } to json get text
     if text ∈ Exception or text.value = where_kept
         return Noted
     where_kept = text.value
-    emit Set { key = key.value, value = text.value } to store
+    send Set { key = key.value, value = text.value } to store
     return Noted
 
 | What was kept, over where the application starts.
-WhereFrom { start ∈ {}, kept ∈ Any } =>
+WhereFrom { start ∈ Object, kept ∈ Any } =>
     if kept ∉ Object
         return WhereWas { where = start }
     return WhereWas { where = start + kept }
 
 WhereKey { app ∈ String } =>
-    emit Get { key = "id:who" } to store get who
+    send Get { key = "id:who" } to store get who
     if who.value ∉ String or who.value = ""
         return WhereKeyed { value = "" }
     return WhereKeyed { value = "where:" + app + ":" + who.value }

@@ -1,13 +1,11 @@
-| v1.1 gives an organelle a way to speak first: http_server pushes Request,
-| a handler answers by returning Response, and loop { } keeps the cell up
-| to receive it. No request_id bookkeeping — the module remembers who to
-| answer.
+| An organelle can speak first: http_server hands over a Request, and the
+| handler answers by returning a Response. The cell stays up while the
+| server listens. Its port is in manifest.json.
 
-Request { method, path } =>
-    if path = "/health"
-        return Response { status = 200, body = "ok" }
-    return Response { status = 404, body = "not found" }
+link "http_server" as server
 
-emit Config { port = 8080 } to server
-emit Listen to server
-loop, assert true
+Request { method ∈ String, path ∈ String, … } =>
+    if path = "/health", return Response { status = 200, body = "ok" }
+    return Response { status = 404, body = "nothing at $method $path" }
+
+send Listen to server

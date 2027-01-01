@@ -25,13 +25,13 @@ xdg-open site/dist/index.html   # or open in any browser
 
 `build.py` reads every file in `examples/`, derives each entry's category from its
 filename prefix (`nucleus_`, `particle_`, `emission_`, `organelle_`, `config_`, `loop_`)
-and description from its first `->` comment line, then injects the JSON array into
+and description from its first `|` comment line, then injects the JSON array into
 the `__EXAMPLES__` placeholder in `index.html`.
 
 ## Conventions
 
-- Example files must start with a `->` comment — that line becomes the card blurb.
-- Keep snippets valid against current Code syntax (see `euglena-language/code-language`).
+- Example files must start with a `|` comment — that line becomes the card blurb.
+- Keep snippets valid against current Code syntax.
 - New categories: extend `CATEGORY_BY_PREFIX` in `build.py` **and** `CAT_COLORS` in
   `index.html` (script section), plus a chip if you want it filterable.
 

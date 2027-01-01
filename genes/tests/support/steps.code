@@ -1,0 +1,44 @@
+| An application with three steps, the way one would write them: two names
+| to put in capitals, and one that fails until `Mend`. `Close` makes its
+| store one that cannot be reached.
+
+names = { a = "ada", b = "bob" }
+taken ∈ Array of String = []
+kept = {}
+broken = true
+refuse = false
+
+Close =>
+    refuse = true
+    return Closed
+
+Open =>
+    refuse = false
+    return Opened
+
+Mend =>
+    broken = false
+    return Mended
+
+Look =>
+    return Seen { names = names, taken = taken, kept = kept }
+
+MigrationsWanted =>
+    return MigrationsAre { ids = ["a in capitals", "the hard one", "b in capitals"] }
+
+Migrate { id ∈ String } =>
+    taken += [id]
+    if id = "the hard one" and broken
+        return Exception { message = "not yet" }
+    if id = "a in capitals", names = names + { a = "ADA" }
+    if id = "b in capitals", names = names + { b = "BOB" }
+    return Migrated { note = "did $id" }
+
+MigrationsRead =>
+    if refuse
+        return Exception { message = "no answer" }
+    return MigrationsHeld { done = kept }
+
+MigrationsWrite { done ∈ Object } =>
+    kept = done
+    return MigrationsWritten

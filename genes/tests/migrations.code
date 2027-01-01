@@ -1,0 +1,56 @@
+| The migrations gene, exercised as a fixture: the application's steps and
+| its store are `support/steps.code`. `link new` is the program started again.
+
+link "support/steps.code" as steps
+link "../migrations.gene.code" as migrations_gene
+    use steps for migration_steps_gene
+link new "../migrations.gene.code" as started_again
+    use steps for migration_steps_gene
+link new "../migrations.gene.code" as with_none
+
+| A store that does not answer: no step is taken.
+send Close to steps
+send MigrationsRun to migrations_gene get shut
+assert shut ∈ MigrationsStopped
+assert shut.id = ""
+assert shut.reason = "no answer"
+send Look to steps get untouched
+assert untouched.taken = []
+send Open to steps
+
+| The first is done and written down; the second fails, and the third waits.
+send MigrationsRun to migrations_gene get first
+assert first ∈ MigrationsStopped
+assert first.id = "the hard one"
+assert first.reason = "not yet"
+assert first.ran = [{ id = "a in capitals", note = "did a in capitals" }]
+send Look to steps get half
+assert half.names = { a = "ADA", b = "bob" }
+assert half.kept["the hard one"] = null
+written = half.kept["a in capitals"]
+assert written ∈ { at ∈ Number, note ∈ String }
+assert written.at > 0
+assert written.note = "did a in capitals"
+
+| Taken up at the one that failed, the done one not again.
+send Mend to steps
+send MigrationsRun to migrations_gene get second
+assert second ∈ MigrationsDone
+assert second.ran = [{ id = "the hard one", note = "did the hard one" }, { id = "b in capitals", note = "did b in capitals" }]
+send Look to steps get whole
+assert whole.names = { a = "ADA", b = "BOB" }
+assert whole.taken = ["a in capitals", "the hard one", "the hard one", "b in capitals"]
+
+| Asked again, and by the program started again: nothing is left.
+send MigrationsRun to migrations_gene get third
+assert third.ran = []
+send MigrationsRun to started_again get later
+assert later ∈ MigrationsDone
+assert later.ran = []
+send Look to steps get same
+assert same.taken = whole.taken
+
+| An application without steps of its own.
+send MigrationsRun to with_none get nothing
+assert nothing ∈ MigrationsDone
+assert nothing.ran = []

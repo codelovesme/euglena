@@ -1,0 +1,66 @@
+| Migrations: a change to what an application has kept, done once.
+|
+| A new version of an application may want its kept data another way: a
+| field renamed, a stored program in the language's new writing. The change
+| is a step the application writes beside the code that needs it. The first
+| start of the new version takes the steps nobody took yet, in their order,
+| and writes down each one as it is done; every later start finds them done.
+|
+| **It keeps nothing itself, and knows no step.** The application says both
+| in a gene of its own called `src/migration_steps.gene.code`, which this
+| one asks:
+|
+|   MigrationsWanted → MigrationsAre { ids }
+|       every step there is, oldest first; an id is never used again
+|   Migrate { id } → Migrated { note }
+|       take that step; `note` says what it did
+|   MigrationsRead → MigrationsHeld { done }
+|       what was written below, {} the first time
+|   MigrationsWrite { done } → MigrationsWritten
+|       keep it: an object, each id with when it was done (unix seconds) and
+|       its note
+|
+| A step that fails is a failure like any other (or any answer that is not
+| `Migrated`): the steps after it wait, nothing is written down for it, and
+| it is taken again the next time. So a step must be safe to take twice: it
+| looks at what is there and changes only what is still the old way.
+|
+| `MigrationsRun` once the store is open and before what was changed is read.
+| Asked again when all are done, it answers at once without asking the store.
+
+link "migration_steps.gene.code" as migration_steps_gene
+
+migrations_over = false
+
+| → MigrationsDone { ran = [{ id, note }] }, the steps taken now; or
+| MigrationsStopped { id, reason, ran } — `id` the one that failed, "" when
+| it was the store that did not answer.
+MigrationsRun =>
+    ran ∈ Array of { id ∈ String, note ∈ String } = []
+    if migrations_over
+        return MigrationsDone { ran = ran }
+    send MigrationsRead to migration_steps_gene get held
+    if held ∈ Exception
+        return MigrationsStopped { id = "", reason = held.message, ran = ran }
+    if held ∉ MigrationsHeld or held.done ∉ Object
+        return MigrationsStopped { id = "", reason = "what was done before could not be read", ran = ran }
+    done ∈ Object = held.done
+    send MigrationsWanted to migration_steps_gene get wanted
+    loop id over wanted.ids as Array of String
+        if done[id] ≠ null, continue
+        send Migrate { id = id } to migration_steps_gene get made
+        if made ∈ Exception
+            return MigrationsStopped { id = id, reason = made.message, ran = ran }
+        if made ∉ Migrated
+            return MigrationsStopped { id = id, reason = "the step answered $made", ran = ran }
+        note = "$made.note"
+        send Timestamp to core get now
+        done = done + { "$id" = { at = now.value, note = note } }
+        send MigrationsWrite { done = done } to migration_steps_gene get wrote
+        if wrote ∈ Exception
+            return MigrationsStopped { id = id, reason = "it was done and could not be written down: $wrote.message", ran = ran }
+        if wrote ∉ MigrationsWritten
+            return MigrationsStopped { id = id, reason = "it was done and could not be written down", ran = ran }
+        ran += [{ id = id, note = note }]
+    migrations_over = true
+    return MigrationsDone { ran = ran }

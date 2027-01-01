@@ -87,17 +87,49 @@ pub fn locked(project_root: &Path, name: &str) -> Option<LockedGene> {
 }
 
 /// Where codegen links a gene from, relative to the project root: the path
-/// under `.code/genes/` its pin names. `None` when it is declared but not
-/// installed — codegen turns that into a message naming `euglena install`,
-/// the same as an organelle that was never fetched.
+/// under `.code/genes/` its pin names. They all stand there side by side,
+/// with no version in the path, so one links another by its file's name and
+/// an application's own genes need no change when a pin moves. `None` when it
+/// is declared but not installed — codegen turns that into a message naming
+/// `euglena install`, the same as an organelle that was never fetched.
 pub fn installed_path(project_root: &Path, name: &str) -> Option<PathBuf> {
     let pinned = locked(project_root, name)?;
-    let path = PathBuf::from(".code")
-        .join(GENES_DIR)
-        .join(name)
-        .join(&pinned.version)
-        .join(&pinned.asset);
+    let path = PathBuf::from(".code").join(GENES_DIR).join(&pinned.asset);
     project_root.join(&path).is_file().then_some(path)
+}
+
+/// The genes `names` and the ones they link, sorted, each once.
+///
+/// A gene the application has one of its own for, in `src/`, is left out: the
+/// installed one is the stand-in that lets the gene that links it be read and
+/// built without an application.
+pub fn with_needed(project_root: &Path, names: &[String]) -> Vec<String> {
+    let mut all = names.to_vec();
+    let mut at = 0;
+    while let Some(name) = all.get(at) {
+        at += 1;
+        for need in needs(project_root, name) {
+            let own = project_root.join("src").join(format!("{need}.gene.code"));
+            if !all.contains(&need) && !own.is_file() {
+                all.push(need);
+            }
+        }
+    }
+    all.sort();
+    all
+}
+
+/// The genes an installed gene links, which are its neighbours.
+fn needs(project_root: &Path, name: &str) -> Vec<String> {
+    let text = installed_path(project_root, name)
+        .and_then(|path| fs::read_to_string(project_root.join(path)).ok())
+        .unwrap_or_default();
+    crate::gene_links::links_of(&text)
+        .iter()
+        .filter_map(|link| link.reference.strip_suffix(".gene.code"))
+        .filter(|name| !name.contains('/'))
+        .map(str::to_string)
+        .collect()
 }
 
 /// Re-check the bytes against the pin before they are compiled in.
@@ -160,11 +192,16 @@ pub fn install_declared(
         return Ok(0);
     }
     let mut failed = Vec::new();
-    for name in &names {
+    let mut names = names;
+    let mut at = 0;
+    while let Some(name) = names.get(at).cloned() {
+        at += 1;
+        let name = &name;
         let current =
             installed_path(project_root, name).is_some() && verify(project_root, name).is_ok();
         let at_tool = locked(project_root, name).is_some_and(|p| p.version == tool_version());
         if current && (!upgrade || at_tool) {
+            follow(project_root, name, &mut names);
             continue;
         }
         let how = if upgrade {
@@ -177,6 +214,7 @@ pub fn install_declared(
             eprintln!("euglena: {e}");
             failed.push(name.clone());
         }
+        follow(project_root, name, &mut names);
     }
     if failed.is_empty() {
         return Ok(names.len());
@@ -187,6 +225,15 @@ pub fn install_declared(
         names.len(),
         failed.join(", ")
     ))
+}
+
+/// Adds the genes `name` links to those still to be looked at.
+fn follow(project_root: &Path, name: &str, names: &mut Vec<String>) {
+    for need in needs(project_root, name) {
+        if !names.contains(&need) {
+            names.push(need);
+        }
+    }
 }
 
 /// The genes a manifest declares that are pinned but not on disk, fetched
@@ -201,8 +248,13 @@ pub fn fetch_missing(project_root: &Path) -> Result<(), String> {
     let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&text) else {
         return Ok(());
     };
-    for name in &declared(&manifest) {
+    let mut names = declared(&manifest);
+    let mut at = 0;
+    while let Some(name) = names.get(at).cloned() {
+        at += 1;
+        let name = &name;
         if installed_path(project_root, name).is_some() {
+            follow(project_root, name, &mut names);
             continue;
         }
         let Some(pinned) = locked(project_root, name) else {
@@ -213,6 +265,7 @@ pub fn fetch_missing(project_root: &Path) -> Result<(), String> {
             pinned.version
         );
         install_one(project_root, name, Fetch::Pinned)?;
+        follow(project_root, name, &mut names);
     }
     Ok(())
 }
@@ -269,7 +322,8 @@ fn source_for(
 }
 
 /// One gene: its metadata, then its bytes, then the pin — in that order, so
-/// a refusal never leaves a file behind that nothing names.
+/// a refusal never leaves a file behind that nothing names. Then the genes it
+/// links, which are to stand beside it.
 pub fn install_one(project_root: &Path, name: &str, how: Fetch) -> Result<(), String> {
     let (base, pinned) = source_for(project_root, name, how)?;
     let version = pinned
@@ -327,11 +381,9 @@ pub fn install_one(project_root: &Path, name: &str, how: Fetch) -> Result<(), St
         ));
     }
 
-    let dir = project_root
-        .join(".code")
-        .join(GENES_DIR)
-        .join(name)
-        .join(&version);
+    let dir = project_root.join(".code").join(GENES_DIR);
+    // Where a euglena before 0.26 kept it, a folder for each version.
+    let _ = fs::remove_dir_all(dir.join(name));
     fs::create_dir_all(&dir).map_err(|e| format!("cannot create {}: {e}", dir.display()))?;
     fs::write(dir.join(&asset), &bytes)
         .map_err(|e| format!("cannot write {}: {e}", dir.display()))?;
@@ -345,6 +397,11 @@ pub fn install_one(project_root: &Path, name: &str, how: Fetch) -> Result<(), St
     // front of the program's own output.
     eprintln!("installed gene {name}@{version} (sha256 {found})");
     eprintln!("  {}", dir.join(&asset).display());
+    for need in needs(project_root, name) {
+        if installed_path(project_root, &need).is_none() {
+            install_one(project_root, &need, how)?;
+        }
+    }
     Ok(())
 }
 
@@ -398,9 +455,12 @@ fn pin(
 
 /// Drop a gene's pin and its bytes. The manifest is the caller's business.
 pub fn remove_installed(project_root: &Path, name: &str) -> Result<(), String> {
-    let dir = project_root.join(".code").join(GENES_DIR).join(name);
-    if dir.is_dir() {
-        fs::remove_dir_all(&dir).map_err(|e| format!("cannot remove {}: {e}", dir.display()))?;
+    let dir = project_root.join(".code").join(GENES_DIR);
+    for file in [format!("{name}.gene.code"), format!("{name}.gene.json")] {
+        let file = dir.join(file);
+        if file.is_file() {
+            fs::remove_file(&file).map_err(|e| format!("cannot remove {}: {e}", file.display()))?;
+        }
     }
     let path = lock_path(project_root);
     let Ok(text) = fs::read_to_string(&path) else {

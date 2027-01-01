@@ -1,10 +1,8 @@
-| A gene is a set of particle handlers. A particle is parser sugar for an
-| object with a `_class` field — the field list is the only place its
-| shape is declared, and `return` is what gives the result one to test
-| with `∈`.
+| A gene is a set of particle handlers. A particle is an object with a
+| class; the handler's heading says what it takes, `return` answers with
+| another particle, and `∈` asks which one came back.
 
-Ping =>
-    return Pong { message = "pong" }
+Ping => return Pong { message = "pong" }
 
-Score { points } =>
+Score { points ∈ Number } =>
     return Scored { total = points * 2 }

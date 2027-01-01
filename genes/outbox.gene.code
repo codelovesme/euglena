@@ -11,14 +11,15 @@
 |
 | **It never sends anything itself.** An item is a plain value — the fields
 | of a delta, a message, whatever the application's service takes — and
-| the application says how one goes. Two handlers are the application's to
-| write, and this gene calls both:
+| the application says how one goes, in a gene of its own called
+| `src/outbox_sender.gene.code`, which this one asks:
 |
-|   OutboxOutboxDeliver { item } → Asked { id }   send the item; `id` is the number the
-|                                       answer will carry, or 0 when it could
-|                                       not even be sent
-|   OutboxChanged                       the word or the line changed: draw
+|   OutboxDeliver { item } → Asked { id }   send the item; `id` is the number
+|                                       the answer will carry, or 0 when it
+|                                       could not even be sent
 |
+| When the word or the line changed it emits `OutboxChanged`, for whoever
+| draws them,
 | and three are the application's to call, from wherever its answers land,
 | with the number the answer carries:
 |
@@ -38,12 +39,14 @@
 | fields and comes out as fields, and `OutboxDeliver` makes the particle — so the
 | line survives a reload with nothing here knowing what an item means.
 |
-| Every handler here begins with `Outbox`, and so do the application's two,
-| because a gene's handlers join the one program-wide table: a name like
-| `Rejected` would collide with the first application that has an auth.
-|
 | Needs four aliases named as every application here names them: `store`
 | (storage), `json`, `clock` (timer), and `arrays`.
+
+link "arrays" as arrays
+link "timer" as clock
+link "json" as json
+link "storage" as store
+link "outbox_sender.gene.code" as outbox_sender_gene
 
 | Oldest first. `outbox_flight` is the number of the item on its way, 0
 | when none is; `outbox_pause` is how long the last retry waited.
@@ -67,29 +70,29 @@ outbox_key = ""
 
 | Open the line under a key: read back what an earlier session left, and
 | start sending it. Called once the application knows who the reader is.
-OutboxOpen { key } =>
-    if key ∉ String or key = ""
+OutboxOpen { key ∈ String ∪ Null } =>
+    if key = null or key = ""
         return Noted
     outbox_key = "outbox:" + key
-    emit Get { key = outbox_key } to store get kept
+    send Get { key = outbox_key } to store get kept
     if kept.value ∈ String and kept.value ≠ ""
-        emit Parse { text = kept.value } to json get back
+        send Parse { text = kept.value } to json get back
         if back.value ∈ Array
             outbox_items = back.value
-    emit Length { value = outbox_items } to arrays get n
+    send Length { value = outbox_items } to arrays get n
     if n.value > 0
         outbox_state = "saving"
-        emit OutboxFlush to this
-        emit OutboxChanged to this
+        send OutboxFlush to this
+        emit OutboxChanged
     return Noted
 
 | A change to be told. Joins the line and goes when its turn comes.
-OutboxPost { item } =>
+OutboxPost { item ∈ Any } =>
     outbox_state = "saving"
     outbox_items += [item]
-    emit OutboxKeep to this
-    emit OutboxFlush to this
-    emit OutboxChanged to this
+    send OutboxKeep to this
+    send OutboxFlush to this
+    emit OutboxChanged
     return Noted
 
 | Send the head of the line, unless one is already on its way. Idempotent
@@ -98,52 +101,52 @@ OutboxPost { item } =>
 OutboxFlush =>
     if outbox_flight ≠ 0
         return Busy
-    emit Length { value = outbox_items } to arrays get n
+    send Length { value = outbox_items } to arrays get n
     if n.value = 0
         return Empty
-    emit OutboxDeliver { item = outbox_items[0] } to this get asked
+    send OutboxDeliver { item = outbox_items[0] as Object } to outbox_sender_gene get asked
     if asked.id ∈ Number and asked.id > 0
         outbox_flight = asked.id
         return Flushing
     | Could not even be sent — no network, no session. Kept, and tried again
     | after the pause, the same as an item that went and never arrived.
     outbox_state = "failed"
-    emit OutboxLater to this
-    emit OutboxChanged to this
+    send OutboxLater to this
+    emit OutboxChanged
     return Flushing
 
 | ---------------------------------------------------------------------------
 | What became of the one on its way
 | ---------------------------------------------------------------------------
 
-OutboxDelivered { id } =>
+OutboxDelivered { id ∈ Any } =>
     if id ∉ Number or id ≠ outbox_flight
         return Handled { mine = false, more = false }
-    emit OutboxDone to this get rest
+    send OutboxDone to this get rest
     if rest.more
-        emit OutboxFlush to this
+        send OutboxFlush to this
         return Handled { mine = true, more = true }
     outbox_state = "saved"
-    emit Delay { ms = 2500, then = "OutboxSettled" } to clock
-    emit OutboxChanged to this
+    send Delay { ms = 2500, then = "OutboxSettled" } to clock
+    emit OutboxChanged
     return Handled { mine = true, more = false }
 
-OutboxRejected { id } =>
+OutboxRejected { id ∈ Any } =>
     if id ∉ Number or id ≠ outbox_flight
         return Handled { mine = false, more = false }
-    emit OutboxDone to this get rest
+    send OutboxDone to this get rest
     outbox_state = "failed"
-    if rest.more, emit OutboxFlush to this
-    emit OutboxChanged to this
+    if rest.more, send OutboxFlush to this
+    emit OutboxChanged
     return Handled { mine = true, more = rest.more }
 
-OutboxUndelivered { id } =>
+OutboxUndelivered { id ∈ Any } =>
     if id ∉ Number or id ≠ outbox_flight
         return Handled { mine = false, more = false }
     outbox_flight = 0
     outbox_state = "failed"
-    emit OutboxLater to this
-    emit OutboxChanged to this
+    send OutboxLater to this
+    emit OutboxChanged
     return Handled { mine = true, more = true }
 
 | The head of the line is done with, one way or the other.
@@ -156,8 +159,8 @@ OutboxDone =>
         if i > 0, rest += [item]
         i = i + 1
     outbox_items = rest
-    emit OutboxKeep to this
-    emit Length { value = outbox_items } to arrays get n
+    send OutboxKeep to this
+    send Length { value = outbox_items } to arrays get n
     return Rest { more = n.value > 0 }
 
 | Try again after a pause that grows: a service that is down for a minute is
@@ -167,7 +170,7 @@ OutboxLater =>
     outbox_pause = outbox_pause * 2
     if outbox_pause < 2000, outbox_pause = 2000
     if outbox_pause > 15000, outbox_pause = 15000
-    emit Delay { ms = outbox_pause, then = "OutboxFlush" } to clock
+    send Delay { ms = outbox_pause, then = "OutboxFlush" } to clock
     return Noted
 
 | "Saved" is worth seeing and not worth keeping, so it goes by itself after
@@ -176,7 +179,7 @@ OutboxLater =>
 OutboxSettled =>
     if outbox_state = "saved"
         outbox_state = ""
-        emit OutboxChanged to this
+        emit OutboxChanged
     return Noted
 
 | ---------------------------------------------------------------------------
@@ -186,11 +189,11 @@ OutboxSettled =>
 OutboxKeep =>
     if outbox_key = ""
         return Noted
-    emit Stringify { value = outbox_items } to json get text
-    emit Set { key = outbox_key, value = text.value } to store
+    send Stringify { value = outbox_items } to json get text
+    send Set { key = outbox_key, value = text.value } to store
     return Noted
 
 | For the handler that draws: the word, and how many are still to go.
 Outbox =>
-    emit Length { value = outbox_items } to arrays get n
+    send Length { value = outbox_items } to arrays get n
     return OutboxState { state = outbox_state, waiting = n.value, sending = outbox_flight ≠ 0 }

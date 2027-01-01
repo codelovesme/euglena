@@ -1,0 +1,10 @@
+{
+  "id": "euglena/versions_store",
+  "title": "Versions store",
+  "purpose": "The versions gene's stand-in for the gene an application keeps its versions with: a list in memory.",
+  "triggers": [
+    {
+      "kind": "manual"
+    }
+  ]
+}
