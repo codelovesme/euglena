@@ -54,16 +54,24 @@ jobs:
       # They agree again, and the minimum is now a version that was actually
       # published — 1.4.0 never was, which is part of how the drift went
       # unnoticed. See `MIN_CODE_VERSION` for why that decided the number.
-      - name: Download code (v2.26.0)
+      - name: Download code (v3.0.0)
         run: |
           set -euo pipefail
           curl -sSfL -o code.tar.gz \
-            https://github.com/codelovesme/code/releases/download/v2.26.0/code-v2.26.0-x86_64-linux.tar.gz
+            https://github.com/codelovesme/code/releases/download/v3.0.0/code-v3.0.0-x86_64-linux.tar.gz
           tar -xzf code.tar.gz
+
+      # A gene links the modules it uses, so they have to be there.
+      - name: Install the modules the genes use
+        run: |
+          set -euo pipefail
+          CODE="$PWD/code-v3.0.0-x86_64-linux/code"
+          "$CODE" install --global arrays json math membrane mongodb strings time timer
+          "$CODE" install --global storage --platform wasm32
 
       - name: Test
         env:
-          EUGLENA_TEST_CODE_BIN: ${{ github.workspace }}/code-v2.26.0-x86_64-linux/code
+          EUGLENA_TEST_CODE_BIN: ${{ github.workspace }}/code-v3.0.0-x86_64-linux/code
         run: cargo test
 
       # Every gene can be described, and the description describes it: what
@@ -71,7 +79,7 @@ jobs:
       - name: Describe the genes
         run: |
           set -euo pipefail
-          cargo run -q -- code set "$PWD/code-v2.26.0-x86_64-linux/code"
+          cargo run -q -- code set "$PWD/code-v3.0.0-x86_64-linux/code"
           for gene in genes/*.gene.code; do
             name="$(basename "$gene" .gene.code)"
             cargo run -q -- describe "$gene" --meta "genes/${name}.meta.json" > "/tmp/${name}.gene.json"

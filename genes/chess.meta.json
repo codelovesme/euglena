@@ -1,0 +1,10 @@
+{
+  "id": "euglena/chess",
+  "title": "Chess",
+  "purpose": "The rules of chess and nothing else: positions, legal moves, how a game ended, and reading recorded games (FEN, PGN).",
+  "triggers": [
+    {
+      "kind": "manual"
+    }
+  ]
+}

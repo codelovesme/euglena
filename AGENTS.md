@@ -71,7 +71,7 @@ Tests that pin all of this: `tests/entry_drift.rs`, `tests/delegation.rs`,
 
 ## Version floors
 
-`MIN_CODE_VERSION` in `src/exec.rs` is currently **(1, 8, 0)** — the first
+`MIN_CODE_VERSION` in `src/exec.rs` is currently **(3, 0, 0)** — the first
 release that speaks the entry euglena writes. `exec::VersionNeed` takes the max
 of that baseline, an optional per-command floor, and the manifest's own ask, and
 the error message says **which of the three** raised the bar.
@@ -104,7 +104,7 @@ whatever follows it. The rules that are load-bearing, and each one's reason:
 - **Installed genes stand side by side in `.code/genes/`**, no version in the
   path, so they link each other by file name, in this repository and installed.
 - **What only an application can say has a stand-in gene** (`outbox_sender`,
-  `versions_store`), installed with the gene that links it and replaced by the
+  `versions_store`, `migration_steps`), installed with the gene that links it and replaced by the
   application's `src/` gene of the same name.
 - **Installed genes link before `src/`**, but for one that is given a gene of
   the application's.

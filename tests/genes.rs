@@ -576,6 +576,24 @@ fn what_a_gene_links_is_installed_with_it() {
     app.cleanup();
 }
 
+/// Every gene is linked by its file's name, so the application's own may not
+/// have the name of a shared one it asked for: said before anything is built.
+#[test]
+fn an_own_gene_with_the_name_of_an_asked_for_one_is_refused() {
+    let app = App::new("same-name");
+    app.publish("palette", "9.9.9", PALETTE);
+    assert!(app.euglena(&["install", "palette", "--gene"]).0);
+    fs::write(app.root.join("src/palette.gene.code"), PALETTE).unwrap();
+
+    let (ok, out) = app.euglena(&["run"]);
+    assert!(!ok, "it ran:\n{out}");
+    assert!(
+        out.contains(".code/genes/palette.gene.code and src/palette.gene.code have the same name"),
+        "{out}"
+    );
+    app.cleanup();
+}
+
 /// A pin moves to another version only when asked: `--upgrade`.
 #[test]
 fn only_upgrade_moves_a_gene_pin_to_another_version() {

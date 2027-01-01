@@ -311,12 +311,19 @@ pub fn generate_main_code(
         .cloned()
         .chain(genes.iter().map(|gene| format!("src/{gene}")))
         .collect();
-    for path in &all {
+    for (i, path) in all.iter().enumerate() {
+        let alias = gene_alias(path);
+        if let Some(other) = all[..i].iter().find(|other| gene_alias(other) == alias) {
+            return Err(format!(
+                "{other} and {path} have the same name, and each gene is linked by its file's \
+                 name ('{alias}') — rename the application's own"
+            ));
+        }
         let what = Linked {
             place: gene_links::place(project_root, path),
             only: true,
         };
-        linked.insert(gene_alias(path), what);
+        linked.insert(alias, what);
     }
     lines.extend(gene_links::lines(project_root, &all, &linked)?);
 

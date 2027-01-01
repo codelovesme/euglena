@@ -1,0 +1,10 @@
+{
+  "id": "euglena/migrations",
+  "title": "Migrations",
+  "purpose": "Changes an application makes to what it has kept: each step is taken once, in order, and written down; one that fails is taken again at the next start.",
+  "triggers": [
+    {
+      "kind": "manual"
+    }
+  ]
+}

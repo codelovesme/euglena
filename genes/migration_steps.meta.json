@@ -1,0 +1,10 @@
+{
+  "id": "euglena/migration_steps",
+  "title": "Migration steps",
+  "purpose": "The migrations gene's stand-in for the gene an application writes its steps in: no steps, and a list in memory.",
+  "triggers": [
+    {
+      "kind": "manual"
+    }
+  ]
+}
