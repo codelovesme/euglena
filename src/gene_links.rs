@@ -80,12 +80,43 @@ pub fn lines(
     linked: &BTreeMap<String, Linked>,
 ) -> Result<Vec<String>, String> {
     let mut given = BTreeMap::new();
+    let mut opens = BTreeMap::new();
+    let of_place: BTreeMap<String, &str> = paths
+        .iter()
+        .map(|path| (place(root, path), path.as_str()))
+        .collect();
     for path in paths {
         let file = root.join(path);
         // One that is not there is the compiler's to say, at this very line.
         let text = fs::read_to_string(&file).unwrap_or_default();
         given.insert(path.as_str(), gives(&file, &text, linked));
+        let dir = file.parent().unwrap_or(root);
+        let others: Vec<&str> = links_of(&text)
+            .iter()
+            .filter(|link| !link.new)
+            .filter_map(|link| of_place.get(&place(dir, &link.reference)).copied())
+            .collect();
+        opens.insert(path.as_str(), others);
     }
+    // What a file is given, and what those it links are, however far down:
+    // linking it opens them all.
+    let needs: BTreeMap<&str, Vec<String>> = paths
+        .iter()
+        .map(|path| {
+            let mut open = vec![path.as_str()];
+            let mut at = 0;
+            while at < open.len() {
+                for &other in &opens[open[at]] {
+                    if !open.contains(&other) {
+                        open.push(other);
+                    }
+                }
+                at += 1;
+            }
+            let names = open.iter().flat_map(|path| given[path].clone());
+            (path.as_str(), names.collect())
+        })
+        .collect();
     let mut done: Vec<&str> = Vec::new();
     let mut lines = Vec::new();
     // A gene given to another comes before all: whichever file first links the
@@ -95,7 +126,7 @@ pub fn lines(
         given.values().any(|names| names.contains(&name))
     };
     for path in paths.iter().filter(giver).chain(paths) {
-        visit(path, paths, &given, &mut Vec::new(), &mut done);
+        visit(path, paths, &needs, &mut Vec::new(), &mut done);
     }
     for path in done {
         lines.push(format!(
@@ -125,12 +156,12 @@ fn gives(file: &Path, text: &str, linked: &BTreeMap<String, Linked>) -> Vec<Stri
         .collect()
 }
 
-/// Puts `path` in `done`, after the genes it is given. Genes given to each
+/// Puts `path` in `done`, after the genes it `needs`. Genes given to each
 /// other in a circle come in the order they have: the compiler refuses them.
 fn visit<'a>(
     path: &'a str,
     paths: &'a [String],
-    given: &BTreeMap<&str, Vec<String>>,
+    needs: &BTreeMap<&str, Vec<String>>,
     above: &mut Vec<&'a str>,
     done: &mut Vec<&'a str>,
 ) {
@@ -138,12 +169,12 @@ fn visit<'a>(
         return;
     }
     above.push(path);
-    for name in &given[path] {
+    for name in &needs[path] {
         let giver = paths
             .iter()
             .find(|path| crate::codegen::gene_alias(path) == *name);
         if let Some(giver) = giver {
-            visit(giver, paths, given, above, done);
+            visit(giver, paths, needs, above, done);
         }
     }
     above.pop();
@@ -286,6 +317,53 @@ mod tests {
                 "link \"src/all.gene.code\" as all_gene",
                 "link \".code/genes/outbox.gene.code\" as outbox_gene",
                 "    use outbox_sender_gene for outbox_sender_gene"
+            ]
+        );
+    }
+
+    /// `steps` is given to `migrations` and links `versions`, which is given
+    /// `versions_store`: that one has to be there before `steps` opens it.
+    #[test]
+    fn what_a_given_gene_opens_has_what_it_is_given() {
+        let root = root("through");
+        let gene = |path: &str, links: &[&str]| {
+            let text: String = links
+                .iter()
+                .map(|link| {
+                    let (_, name) = link.rsplit_once('/').unwrap_or(("", link));
+                    format!("link \"{link}.gene.code\" as {name}_gene\n")
+                })
+                .collect();
+            fs::write(root.join(format!("{path}.gene.code")), text).unwrap();
+        };
+        gene(".code/genes/migrations", &["steps"]);
+        gene(".code/genes/steps", &[]);
+        gene(".code/genes/versions", &["versions_store"]);
+        gene(".code/genes/versions_store", &[]);
+        gene("src/rules", &["../.code/genes/versions"]);
+        gene("src/steps", &["rules"]);
+        gene("src/versions_store", &["rules"]);
+        let lines = entry(
+            &root,
+            &[],
+            &[
+                ".code/genes/migrations.gene.code",
+                ".code/genes/versions.gene.code",
+                "src/rules.gene.code",
+                "src/steps.gene.code",
+                "src/versions_store.gene.code",
+            ],
+        );
+        assert_eq!(
+            lines,
+            [
+                "link \"src/versions_store.gene.code\" as versions_store_gene",
+                "link \"src/steps.gene.code\" as steps_gene",
+                "link \".code/genes/migrations.gene.code\" as migrations_gene",
+                "    use steps_gene for steps_gene",
+                "link \".code/genes/versions.gene.code\" as versions_gene",
+                "    use versions_store_gene for versions_store_gene",
+                "link \"src/rules.gene.code\" as rules_gene"
             ]
         );
     }
