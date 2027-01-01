@@ -89,9 +89,9 @@ pub fn locked(project_root: &Path, name: &str) -> Option<LockedGene> {
 /// Where codegen links a gene from, relative to the project root: the path
 /// under `.code/genes/` its pin names. They all stand there side by side,
 /// with no version in the path, so one links another by its file's name and
-/// an application's own genes need no change when a pin moves. `None` when it is declared but not
-/// installed — codegen turns that into a message naming `euglena install`,
-/// the same as an organelle that was never fetched.
+/// an application's own genes need no change when a pin moves. `None` when it
+/// is declared but not installed — codegen turns that into a message naming
+/// `euglena install`, the same as an organelle that was never fetched.
 pub fn installed_path(project_root: &Path, name: &str) -> Option<PathBuf> {
     let pinned = locked(project_root, name)?;
     let path = PathBuf::from(".code").join(GENES_DIR).join(&pinned.asset);

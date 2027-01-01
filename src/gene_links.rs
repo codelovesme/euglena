@@ -51,12 +51,16 @@ fn link_of(line: &str) -> Option<Link> {
     })
 }
 
-/// What a reference written in `dir` is of: a module's name as it is, a file
-/// by where it stands.
+/// What a reference written in `dir` is of: a module's name by the project it
+/// is installed in, a file by where it stands.
 pub fn place(dir: &Path, reference: &str) -> String {
     let named = !reference.contains(['/', '.']);
     if named && !dir.join(format!("{reference}.code")).is_file() {
-        return reference.to_string();
+        // The nearest `.code`, as the compiler looks for it: a gene that is
+        // another project's, linked into `src/` on disk, has that one's modules.
+        let dir = fs::canonicalize(dir).unwrap_or(dir.to_path_buf());
+        let home = dir.ancestors().find(|dir| dir.join(".code").is_dir());
+        return format!("{}:{reference}", home.unwrap_or(&dir).display());
     }
     let file = dir.join(reference);
     let file = if file.is_file() {
@@ -69,7 +73,7 @@ pub fn place(dir: &Path, reference: &str) -> String {
 }
 
 /// The `link` lines of the genes at `paths` (relative to `root`), each with
-/// what the entry has it use, and each after those it is given.
+/// what the entry has it use, after those it is given.
 pub fn lines(
     root: &Path,
     paths: &[String],
@@ -84,7 +88,13 @@ pub fn lines(
     }
     let mut done: Vec<&str> = Vec::new();
     let mut lines = Vec::new();
-    for path in paths {
+    // A gene given to another comes before all: whichever file first links the
+    // other opens it, and by then what it is given has to be there.
+    let giver = |path: &&String| {
+        let name = crate::codegen::gene_alias(path);
+        given.values().any(|names| names.contains(&name))
+    };
+    for path in paths.iter().filter(giver).chain(paths) {
         visit(path, paths, &given, &mut Vec::new(), &mut done);
     }
     for path in done {
@@ -101,6 +111,7 @@ pub fn lines(
 
 /// The names of the gene at `file` that are to be the entry's.
 fn gives(file: &Path, text: &str, linked: &BTreeMap<String, Linked>) -> Vec<String> {
+    let file = fs::canonicalize(file).unwrap_or(file.to_path_buf());
     let dir = file.parent().unwrap_or(Path::new(""));
     links_of(text)
         .into_iter()
@@ -229,6 +240,26 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_gene_of_another_project_is_given_this_ones_modules() {
+        let (root, other) = (root("ours"), root("theirs"));
+        fs::write(
+            other.join("src/a.gene.code"),
+            "link \"mongodb\" as store\nlink \"env\" as env\n",
+        )
+        .unwrap();
+        std::os::unix::fs::symlink(other.join("src/a.gene.code"), root.join("src/a.gene.code"))
+            .unwrap();
+        assert_eq!(
+            entry(&root, &[("store", "mongodb", true)], &["src/a.gene.code"]),
+            [
+                "link \"src/a.gene.code\" as a_gene",
+                "    use store for store"
+            ]
+        );
+    }
+
     #[test]
     fn the_applications_gene_is_linked_above_who_is_given_it() {
         let root = root("stand_in");
@@ -243,6 +274,7 @@ mod tests {
             &root,
             &[],
             &[
+                "src/all.gene.code",
                 ".code/genes/outbox.gene.code",
                 "src/outbox_sender.gene.code",
             ],
@@ -251,6 +283,7 @@ mod tests {
             lines,
             [
                 "link \"src/outbox_sender.gene.code\" as outbox_sender_gene",
+                "link \"src/all.gene.code\" as all_gene",
                 "link \".code/genes/outbox.gene.code\" as outbox_gene",
                 "    use outbox_sender_gene for outbox_sender_gene"
             ]
