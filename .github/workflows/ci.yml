@@ -66,8 +66,10 @@ jobs:
         run: |
           set -euo pipefail
           CODE="$PWD/code-v3.0.0-x86_64-linux/code"
-          "$CODE" install --global arrays json math membrane mongodb strings time timer
-          "$CODE" install --global storage --platform wasm32
+          for module in arrays json math membrane mongodb strings time timer; do
+            "$CODE" install "$module" --global
+          done
+          "$CODE" install storage --global --platform wasm32
 
       - name: Test
         env:
