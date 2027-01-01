@@ -93,9 +93,9 @@ jobs:
           set -euo pipefail
           CODE="$RUNNER_TEMP/code-v3.0.0-x86_64-linux/code"
           for module in arrays json math membrane mongodb strings time timer; do
-            "$CODE" install "$module" --global
+            "$CODE" install "$module"
           done
-          "$CODE" install storage --global --platform wasm32
+          "$CODE" install storage --platform wasm32
 
       - name: Package the genes
         run: |
