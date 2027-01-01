@@ -290,12 +290,10 @@ pub fn generate_main_code(
 
     // Installed genes first, then the application's own.
     //
-    // A gene has no alias and no namespace: its handlers join the one
-    // program-wide table, exactly as `src/*.gene.code` do. Installed ones
-    // come first so an application reads its own last, which is the order
-    // a reader expects and the order a duplicate is reported in. A name
-    // defined twice is refused before the program runs — a shipped gene's
-    // handler names are reserved for every application that installs it.
+    // Each is linked under its file's name, `gene_alias`, and that is how
+    // the others send to it: `tasks.gene.code` is `tasks_gene`. Installed
+    // ones come first so an application reads its own last, which is the
+    // order a reader expects and the order an event is heard in.
     let mut installed = Vec::new();
     for name in &manifest.genes {
         crate::genes::verify(project_root, name)?;
@@ -323,13 +321,13 @@ pub fn generate_main_code(
         }
     }
     for path in &installed {
-        lines.push(format!("link \"{path}\""));
+        lines.push(format!("link \"{path}\" as {}", gene_alias(path)));
     }
 
     // Gene link statements — quoted, relative to the project root the
     // generated entry now lives at.
     for gene in genes {
-        lines.push(format!("link \"src/{gene}\""));
+        lines.push(format!("link \"src/{gene}\" as {}", gene_alias(gene)));
     }
 
     if !genes.is_empty() || !installed.is_empty() {
@@ -343,9 +341,9 @@ pub fn generate_main_code(
         lines.push(String::new());
     }
 
-    // Boot particle.
+    // Boot particle: an event, for every gene that has something to do then.
     lines.push(format!(
-        "send EuglenaHasBeenBorn {{ cell_name = \"{}\" }} to this",
+        "emit EuglenaHasBeenBorn {{ cell_name = \"{}\" }}",
         manifest.name
     ));
     lines.push(String::new());
@@ -357,6 +355,16 @@ pub fn generate_main_code(
     let body = format!("\n{}", lines.join("\n"));
     let stamp = stamp_line(env!("CARGO_PKG_VERSION"), &sha256::hex(body.as_bytes()));
     Ok(format!("{GENERATED_HEADER}\n{stamp}\n{body}"))
+}
+
+/// The name a gene is linked by, from its file's: `tasks_gene` for
+/// `src/tasks.gene.code`. The ending keeps it apart from the organelles'
+/// aliases and the variables of the genes that send to it.
+pub fn gene_alias(path: &str) -> String {
+    let file = path.rsplit('/').next().unwrap_or(path);
+    let name = file.strip_suffix(".code").unwrap_or(file);
+    let plain = |c: char| if c.is_alphanumeric() { c } else { '_' };
+    name.to_lowercase().chars().map(plain).collect()
 }
 
 /// What a plasmid loaded with `Load { host = true }` may reach: every
@@ -1016,7 +1024,7 @@ mod tests {
         let m = make_manifest("my-app", &[]);
         let root = tmp_root("no_org_no_gene");
         let content = generate_main_code(&m, &[], &root, EnvMode::Baked).unwrap();
-        assert!(content.contains("send EuglenaHasBeenBorn { cell_name = \"my-app\" } to this"));
+        assert!(content.contains("emit EuglenaHasBeenBorn { cell_name = \"my-app\" }"));
         assert!(!content.contains("link"));
         assert!(content.starts_with(GENERATED_HEADER));
         assert!(GENERATED_HEADER.starts_with("|"));
@@ -1039,9 +1047,9 @@ mod tests {
         let content = generate_main_code(&m, &genes, &root, EnvMode::Baked).unwrap();
         assert!(content.contains("link \"organelles/react.so\" as react"));
         assert!(content.contains("link \"organelles/storage.so\" as storage"));
-        assert!(content.contains("link \"src/state_loader.gene.code\""));
-        assert!(content.contains("link \"src/todo_actions.gene.code\""));
-        assert!(content.contains("send EuglenaHasBeenBorn { cell_name = \"todo\" } to this"));
+        assert!(content.contains("link \"src/state_loader.gene.code\" as state_loader_gene"));
+        assert!(content.contains("link \"src/todo_actions.gene.code\" as todo_actions_gene"));
+        assert!(content.contains("emit EuglenaHasBeenBorn { cell_name = \"todo\" }"));
     }
 
     #[test]
@@ -1261,7 +1269,7 @@ mod tests {
         let body = body_of(&content).expect("a stamped entry has a body");
         assert_eq!(sha256::hex(body.as_bytes()), stamp.body_sha256);
         // The stamp digests the body, not itself: the code lives below it.
-        assert!(body.contains("send EuglenaHasBeenBorn"));
+        assert!(body.contains("emit EuglenaHasBeenBorn"));
         assert!(!body.contains(STAMP_PREFIX));
     }
 
@@ -1369,9 +1377,7 @@ mod tests {
         // What an older euglena wrote: our header, no stamp line.
         fs::write(
             root.join("main.code"),
-            format!(
-                "{GENERATED_HEADER}\n\nemit EuglenaHasBeenBorn {{ cell_name = \"x\" }} to this\n"
-            ),
+            format!("{GENERATED_HEADER}\n\nemit EuglenaHasBeenBorn {{ cell_name = \"x\" }}\n"),
         )
         .unwrap();
         assert!(matches!(entry_status(&root), EntryStatus::Stale));
@@ -1745,7 +1751,7 @@ mod tests {
         .unwrap();
         write_main_code(&root, EnvMode::Baked).unwrap();
         let content = fs::read_to_string(root.join("main.code")).unwrap();
-        assert!(content.contains("send EuglenaHasBeenBorn { cell_name = \"x\" } to this"));
+        assert!(content.contains("emit EuglenaHasBeenBorn { cell_name = \"x\" }"));
         assert!(!content.contains("old content"));
     }
 }

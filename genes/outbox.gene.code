@@ -11,14 +11,15 @@
 |
 | **It never sends anything itself.** An item is a plain value — the fields
 | of a delta, a message, whatever the application's service takes — and
-| the application says how one goes. Two handlers are the application's to
-| write, and this gene calls both:
+| the application says how one goes, in a gene of its own called
+| `src/outbox_sender.gene.code`, which this one asks:
 |
-|   OutboxOutboxDeliver { item } → Asked { id }   send the item; `id` is the number the
-|                                       answer will carry, or 0 when it could
-|                                       not even be sent
-|   OutboxChanged                       the word or the line changed: draw
+|   OutboxDeliver { item } → Asked { id }   send the item; `id` is the number
+|                                       the answer will carry, or 0 when it
+|                                       could not even be sent
 |
+| When the word or the line changed it emits `OutboxChanged`, for whoever
+| draws them,
 | and three are the application's to call, from wherever its answers land,
 | with the number the answer carries:
 |
@@ -37,10 +38,6 @@
 | into storage would come back as its fields alone. An item goes in as
 | fields and comes out as fields, and `OutboxDeliver` makes the particle — so the
 | line survives a reload with nothing here knowing what an item means.
-|
-| Every handler here begins with `Outbox`, and so do the application's two,
-| because a gene's handlers join the one program-wide table: a name like
-| `Rejected` would collide with the first application that has an auth.
 |
 | Needs four aliases named as every application here names them: `store`
 | (storage), `json`, `clock` (timer), and `arrays`.
@@ -80,7 +77,7 @@ OutboxOpen { key ∈ String ∪ Null } =>
     if n.value > 0
         outbox_state = "saving"
         send OutboxFlush to this
-        send OutboxChanged to this
+        emit OutboxChanged
     return Noted
 
 | A change to be told. Joins the line and goes when its turn comes.
@@ -89,7 +86,7 @@ OutboxPost { item ∈ Any } =>
     outbox_items += [item]
     send OutboxKeep to this
     send OutboxFlush to this
-    send OutboxChanged to this
+    emit OutboxChanged
     return Noted
 
 | Send the head of the line, unless one is already on its way. Idempotent
@@ -101,7 +98,7 @@ OutboxFlush =>
     send Length { value = outbox_items } to arrays get n
     if n.value = 0
         return Empty
-    send OutboxDeliver { item = outbox_items[0] as Object } to this get asked
+    send OutboxDeliver { item = outbox_items[0] as Object } to outbox_sender_gene get asked
     if asked.id ∈ Number and asked.id > 0
         outbox_flight = asked.id
         return Flushing
@@ -109,7 +106,7 @@ OutboxFlush =>
     | after the pause, the same as an item that went and never arrived.
     outbox_state = "failed"
     send OutboxLater to this
-    send OutboxChanged to this
+    emit OutboxChanged
     return Flushing
 
 | ---------------------------------------------------------------------------
@@ -125,7 +122,7 @@ OutboxDelivered { id ∈ Any } =>
         return Handled { mine = true, more = true }
     outbox_state = "saved"
     send Delay { ms = 2500, then = "OutboxSettled" } to clock
-    send OutboxChanged to this
+    emit OutboxChanged
     return Handled { mine = true, more = false }
 
 OutboxRejected { id ∈ Any } =>
@@ -134,7 +131,7 @@ OutboxRejected { id ∈ Any } =>
     send OutboxDone to this get rest
     outbox_state = "failed"
     if rest.more, send OutboxFlush to this
-    send OutboxChanged to this
+    emit OutboxChanged
     return Handled { mine = true, more = rest.more }
 
 OutboxUndelivered { id ∈ Any } =>
@@ -143,7 +140,7 @@ OutboxUndelivered { id ∈ Any } =>
     outbox_flight = 0
     outbox_state = "failed"
     send OutboxLater to this
-    send OutboxChanged to this
+    emit OutboxChanged
     return Handled { mine = true, more = true }
 
 | The head of the line is done with, one way or the other.
@@ -176,7 +173,7 @@ OutboxLater =>
 OutboxSettled =>
     if outbox_state = "saved"
         outbox_state = ""
-        send OutboxChanged to this
+        emit OutboxChanged
     return Noted
 
 | ---------------------------------------------------------------------------

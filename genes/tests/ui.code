@@ -3,7 +3,7 @@
 | are stubbed rather than linked: the real palette reads the theme from a
 | browser's storage, and there is none here. `theme` picks the stub.
 
-link "../ui.gene.code"
+link "../ui.gene.code" as ui_gene
 
 type Styled = { attrs ∈ Object, … }
 type Holder = { children ∈ Array, … }
@@ -25,42 +25,42 @@ UseTheme { name ∈ String } =>
 
 | ── Icons ──────────────────────────────────────────────
 
-send UiIcon { name = "bin" } to this get bin
+send UiIcon { name = "bin" } to ui_gene get bin
 assert bin.value.tag = "svg"
 assert bin.value.attrs.class = "ui-icon"
 assert bin.value.children[0].attrs.stroke = "currentColor"
 loop name over ["tag", "games", "money", "sliders"]
-    send UiIcon { name = name } to this get tag_icon
+    send UiIcon { name = name } to ui_gene get tag_icon
     assert tag_icon.value.tag = "svg"
-send UiIcon { name = "no-such-icon" } to this get none
+send UiIcon { name = "no-such-icon" } to ui_gene get none
 assert none.value.tag = "span"
 assert none.value.children = []
 
 | ── Buttons ────────────────────────────────────────────
 
-send UiButton { label = "Save", click = { _class = "Saved", id = 3 }, kind = "primary" } to this get save
+send UiButton { label = "Save", click = { _class = "Saved", id = 3 }, kind = "primary" } to ui_gene get save
 assert save.value = { tag = "button", attrs = { class = "ui-button primary", type = "button" }, on = { click = { _class = "Saved", id = 3 } }, children = ["Save"] }
-send UiButton { label = "Plain", click = "Pressed", kind = null } to this get plain
+send UiButton { label = "Plain", click = "Pressed", kind = null } to ui_gene get plain
 assert plain.value.attrs.class = "ui-button"
 assert plain.value.on.click = "Pressed"
 | No press: drawn without one.
-send UiButton { label = "Soon", click = null, kind = "" } to this get idle
+send UiButton { label = "Soon", click = null, kind = "" } to ui_gene get idle
 assert idle.value.on = {}
 
-send UiIconButton { icon = "close", label = "Close", click = "Closed", kind = "quiet" } to this get x
+send UiIconButton { icon = "close", label = "Close", click = "Closed", kind = "quiet" } to ui_gene get x
 assert x.value.attrs.class = "ui-icon-button quiet"
 assert x.value.attrs["aria-label"] = "Close"
 assert x.value.attrs.title = "Close"
 assert x.value.children[0].tag = "svg"
 
-send UiDeleteButton { label = "Delete the task", click = { _class = "AskDelete", id = 7 } } to this get del
+send UiDeleteButton { label = "Delete the task", click = { _class = "AskDelete", id = 7 } } to ui_gene get del
 assert del.value.attrs.class = "ui-icon-button quiet delete"
 assert del.value.on.click = { _class = "AskDelete", id = 7 }
 assert del.value.children[0].children[0].attrs.d = "M5 7h14m-9 4v6m4-6v6M9 7V4h6v3m-9 0 1 14h10l1-14"
 
 | ── Choosing ───────────────────────────────────────────
 
-send UiTabBar { items = [{ label = "Listings", icon = "list", click = "BackToList", picked = true, dot = false }, { label = "Negotiations", icon = "swap", click = "OpenNegotiations", picked = false, dot = true }] } to this get bar
+send UiTabBar { items = [{ label = "Listings", icon = "list", click = "BackToList", picked = true, dot = false }, { label = "Negotiations", icon = "swap", click = "OpenNegotiations", picked = false, dot = true }] } to ui_gene get bar
 assert bar.value.attrs.class = "ui-tabbar-room"
 assert bar.value.children[0].tag = "nav"
 assert bar.value.children[0].attrs.class = "ui-tabbar"
@@ -71,14 +71,14 @@ assert tab_row.children[1].attrs["aria-label"] = "Negotiations, something waits 
 assert ((tab_row.children[1] as { children ∈ Array, … }).children[1] as { attrs ∈ Object, … }).attrs.class = "ui-tabbar-dot"
 assert tab_row.children[1].on.click = "OpenNegotiations"
 
-send UiTabs { items = [{ label = "House", click = { _class = "Tab", id = "house" }, picked = true }, { label = "Devices", click = { _class = "Tab", id = "devices" }, picked = false }] } to this get tabs
+send UiTabs { items = [{ label = "House", click = { _class = "Tab", id = "house" }, picked = true }, { label = "Devices", click = { _class = "Tab", id = "devices" }, picked = false }] } to ui_gene get tabs
 assert tabs.value.tag = "nav"
 assert tabs.value.attrs.class = "ui-tabs"
 assert tabs.value.children[0].attrs = { class = "ui-tab picked", type = "button", "aria-current" = "page" }
 assert tabs.value.children[1].attrs = { class = "ui-tab", type = "button" }
 assert tabs.value.children[1].on.click = { _class = "Tab", id = "devices" }
 
-send UiChips { items = [{ label = "All", click = "All", picked = false }, { label = "Urgent", click = "Urgent", picked = true }] } to this get chips
+send UiChips { items = [{ label = "All", click = "All", picked = false }, { label = "Urgent", click = "Urgent", picked = true }] } to ui_gene get chips
 assert chips.value.attrs.class = "ui-chips"
 assert chips.value.children[0].attrs["aria-pressed"] = "false"
 assert chips.value.children[1].attrs.class = "ui-chip picked"
@@ -86,11 +86,11 @@ assert chips.value.children[1].attrs["aria-pressed"] = "true"
 
 | ── Fields ─────────────────────────────────────────────
 
-send UiInput { name = "title", value = 42, placeholder = "What needs doing?", type = null, change = "TitleTyped" } to this get input
+send UiInput { name = "title", value = 42, placeholder = "What needs doing?", type = null, change = "TitleTyped" } to ui_gene get input
 assert input.value.tag = "input"
 assert input.value.attrs = { class = "ui-input", name = "title", id = "title", value = "42", placeholder = "What needs doing?", type = "text" }
 assert input.value.on = { input = "TitleTyped" }
-send UiField { label = "Title", control = input.value, hint = "", error = "A title is needed" } to this get field
+send UiField { label = "Title", control = input.value, hint = "", error = "A title is needed" } to ui_gene get field
 assert field.value.tag = "label"
 assert field.value.children[0] = { tag = "span", attrs = { class = "ui-field-label" }, children = ["Title"] }
 assert field.value.children[1] = input.value
@@ -100,33 +100,33 @@ assert field.value.children[3] = null
 
 | ── Surfaces ───────────────────────────────────────────
 
-send UiCard { title = "Living room", children = ["18.4 °C"], stripe = "health", click = null } to this get card
+send UiCard { title = "Living room", children = ["18.4 °C"], stripe = "health", click = null } to ui_gene get card
 assert card.value.tag = "article"
 assert card.value.attrs.class = "ui-card stripe-health"
 assert card.value.children = [{ tag = "h3", attrs = { class = "ui-card-title" }, children = ["Living room"] }, "18.4 °C"]
-send UiCard { title = null, children = ["Open"], stripe = null, click = "Opened" } to this get pressable
+send UiCard { title = null, children = ["Open"], stripe = null, click = "Opened" } to ui_gene get pressable
 assert pressable.value.tag = "button"
 assert pressable.value.attrs.class = "ui-card pressable"
 assert pressable.value.children = ["Open"]
 
-send UiSectionHead { title = "Living room", note = "3 devices" } to this get head
+send UiSectionHead { title = "Living room", note = "3 devices" } to ui_gene get head
 assert head.value.children[0].children = ["Living room"]
 assert head.value.children[1].children = ["3 devices"]
-send UiSectionHead { title = "Bedroom", note = null } to this get bare
+send UiSectionHead { title = "Bedroom", note = null } to ui_gene get bare
 assert bare.value.children[1] = null
 
-send UiStatusLine { text = "The house, as of now.", state = "ok", action = null } to this get status
+send UiStatusLine { text = "The house, as of now.", state = "ok", action = null } to ui_gene get status
 assert status.value.attrs.role = "status"
 assert (status.value.children[0] as Styled).attrs.class = "ui-dot ok"
 assert (status.value.children[1] as Holder).children = ["The house, as of now."]
 
-send UiEmptyState { title = "Nothing to do", text = "Add a task with +.", action = null } to this get empty
+send UiEmptyState { title = "Nothing to do", text = "Add a task with +.", action = null } to ui_gene get empty
 assert empty.value.attrs.class = "ui-empty"
 assert (empty.value.children[1] as Holder).children = ["Add a task with +."]
 
 | ── Choices ────────────────────────────────────────────
 
-send UiChoices { title = "Theme", note = "on all your devices", items = [{ label = "Dark", icon = "moon", click = { _class = "SetTheme", value = "dark" }, picked = true }, { label = "Light", icon = "sun", click = "Light", picked = false }], hint = null } to this get theme_card
+send UiChoices { title = "Theme", note = "on all your devices", items = [{ label = "Dark", icon = "moon", click = { _class = "SetTheme", value = "dark" }, picked = true }, { label = "Light", icon = "sun", click = "Light", picked = false }], hint = null } to ui_gene get theme_card
 assert theme_card.value.attrs.class = "ui-choices"
 assert theme_card.value.children[0].children[0].children = ["Theme"]
 assert theme_card.value.children[0].children[1].children = ["on all your devices"]
@@ -140,13 +140,13 @@ assert picks.children[0].children[0].children[1].attrs.class = "ui-choice-tick"
 assert picks.children[0].children[1].children = ["Dark"]
 assert picks.children[1].attrs["aria-pressed"] = "false"
 assert picks.children[1].children[0].children[1] = null
-send UiWideAction { icon = "check", label = "Send it", click = "SendIt" } to this get wide
+send UiWideAction { icon = "check", label = "Send it", click = "SendIt" } to ui_gene get wide
 assert wide.value.attrs.class = "ui-wide"
 assert wide.value.children[1].children = ["Send it"]
 
 | ── A page's bar and its facts ─────────────────────────
 
-send UiPageBar { back = "Services", click = { _class = "GoTo", path = "/" }, title = "Weather", more = null } to this get page_bar
+send UiPageBar { back = "Services", click = { _class = "GoTo", path = "/" }, title = "Weather", more = null } to ui_gene get page_bar
 assert page_bar.value.attrs.class = "ui-page-bar"
 assert page_bar.value.children[0].children = ["‹ Services"]
 assert page_bar.value.children[0].on.click = { _class = "GoTo", path = "/" }
@@ -154,19 +154,19 @@ assert page_bar.value.children[1].tag = "h1"
 assert page_bar.value.children[1].children = ["Weather"]
 assert page_bar.value.children[2] = null
 | One thing at its end, or a button and the menu under it.
-send UiPageBar { back = "Services", click = "Back", title = "Weather", more = wide.value } to this get bar_one
+send UiPageBar { back = "Services", click = "Back", title = "Weather", more = wide.value } to ui_gene get bar_one
 assert bar_one.value.children[2].attrs.class = "ui-page-more"
 assert bar_one.value.children[2].children = [wide.value]
-send UiPageBar { back = "Services", click = "Back", title = "Weather", more = [wide.value, wide.value] } to this get bar_two
+send UiPageBar { back = "Services", click = "Back", title = "Weather", more = [wide.value, wide.value] } to ui_gene get bar_two
 assert bar_two.value.children[2].children[1] = wide.value
-send UiFacts { rows = [{ name = "Provider", value = "acme" }, { name = "Protocol", value = "OpenAPI" }] } to this get page_facts
+send UiFacts { rows = [{ name = "Provider", value = "acme" }, { name = "Protocol", value = "OpenAPI" }] } to ui_gene get page_facts
 assert page_facts.value.tag = "dl"
 assert page_facts.value.children[1].children[0].children = ["Protocol"]
 assert page_facts.value.children[1].children[1].children = ["OpenAPI"]
 
 | ── Dialogs ────────────────────────────────────────────
 
-send UiDialog { title = "Edit task", body = ["the form"], foot = [del.value], close = "CloseEditor" } to this get dialog
+send UiDialog { title = "Edit task", body = ["the form"], foot = [del.value], close = "CloseEditor" } to ui_gene get dialog
 assert dialog.value.attrs.class = "ui-overlay ui-sheet-overlay"
 | A tap outside and a swipe down both close; there is no ✕.
 assert dialog.value.children[0].on.click = "CloseEditor"
@@ -177,10 +177,10 @@ assert panel.on.edgeclose = "CloseEditor"
 assert panel.children[1].children = ["Edit task"]
 assert panel.children[2].children = ["the form"]
 assert panel.children[3].children = [del.value]
-send UiDialog { title = "Details", body = ["x"], foot = [], close = "Close" } to this get footless
+send UiDialog { title = "Details", body = ["x"], foot = [], close = "Close" } to ui_gene get footless
 assert footless.value.children[1].children[3] = null
 
-send UiConfirmPopup { title = "Delete this task?", subject = "Buy milk", note = "It cannot be brought back.", yes = "Delete", yes_click = { _class = "Delete", id = 7 }, no = "CancelDelete" } to this get ask
+send UiConfirmPopup { title = "Delete this task?", subject = "Buy milk", note = "It cannot be brought back.", yes = "Delete", yes_click = { _class = "Delete", id = 7 }, no = "CancelDelete" } to ui_gene get ask
 assert ask.value.attrs.class = "ui-overlay ui-confirm-overlay"
 assert ask.value.children[0].on.click = "CancelDelete"
 popup = ask.value.children[1]
@@ -196,7 +196,7 @@ assert card.children[1].on.click = { _class = "Delete", id = 7 }
 | Away from it is the no: no Cancel.
 assert popup.children[2] = null
 | Where it is used: a framed card each, no link.
-send UiConfirmPopup { title = "Move “tram.jpg” to the trash?", subject = null, note = "It stops showing where it is used:", yes = "Move to trash", yes_click = "BinAnyway", no = "KeepIt", refs = [{ label = "Keepsake: The last tram", note = "a memory" }] } to this get ask_refs
+send UiConfirmPopup { title = "Move “tram.jpg” to the trash?", subject = null, note = "It stops showing where it is used:", yes = "Move to trash", yes_click = "BinAnyway", no = "KeepIt", refs = [{ label = "Keepsake: The last tram", note = "a memory" }] } to ui_gene get ask_refs
 refs = ask_refs.value.children[1].children[1].children[0].children[2]
 assert refs.attrs.class = "ui-ask-refs"
 assert ((refs.children[0] as Holder).children[0] as Holder).children = ["Keepsake: The last tram"]
@@ -204,27 +204,27 @@ assert ((refs.children[0] as Holder).children[1] as Holder).children = ["a memor
 
 | ── Numbers drawn ──────────────────────────────────────
 
-send UiBar { pct = 140, level = "danger" } to this get full
+send UiBar { pct = 140, level = "danger" } to ui_gene get full
 assert full.value.children[0].attrs = { class = "ui-bar-fill danger", style = "width:100%" }
-send UiBar { pct = null, level = null } to this get nothing
+send UiBar { pct = null, level = null } to ui_gene get nothing
 assert nothing.value.children[0].attrs.style = "width:0%"
 
-send UiSparkline { values = [20, null, 100], low = 20, high = 100, limit = 60, label = "Temperature", start = "24 h ago", finish = "now" } to this get line
+send UiSparkline { values = [20, null, 100], low = 20, high = 100, limit = 60, label = "Temperature", start = "24 h ago", finish = "now" } to ui_gene get line
 assert line.value.children[0].children = ["Temperature"]
 chart = line.value.children[1]
 assert chart.tag = "svg"
 assert (chart.children[0] as Styled).attrs.y1 = "30"
 assert (chart.children[1] as Styled).attrs.points = "0,60 300,0"
 assert (line.value.children[2].children[1] as Holder).children = ["now"]
-send UiSparkline { values = [5], low = 0, high = 10, limit = null, label = null, start = null, finish = null } to this get short
+send UiSparkline { values = [5], low = 0, high = 10, limit = null, label = null, start = null, finish = null } to ui_gene get short
 assert short.value.children[0].children = ["Not enough readings yet"]
 
-send UiPage { children = ["x"] } to this get page
+send UiPage { children = ["x"] } to ui_gene get page
 assert page.value = { tag = "main", attrs = { class = "ui-page" }, children = ["x"] }
 
 | ── The stylesheet, both themes ────────────────────────
 
-send UiBaseStyles to this get dark
+send UiBaseStyles to ui_gene get dark
 | No big button is filled with the accent (the owner, 2026-12-19).
 assert dark.value[".ui-button.primary"].background = "#161b22"
 loop name over [".ui-tab.picked", ".ui-chip.picked"]
@@ -233,7 +233,7 @@ assert dark.value[".ui-card"]["border-radius"] = ".75rem"
 assert dark.value[".ui-button"]["min-height"] = "46px"
 assert dark.value[".ui-input, .ui-field select, .ui-field textarea"]["font-size"] = "16px"
 send UseTheme { name = "light" } to this
-send UiBaseStyles to this get light
+send UiBaseStyles to ui_gene get light
 assert light.value[".ui-button.primary"].background = "#f6f8fa"
 assert light.value[".ui-chip.picked"].background = "#d0d7de"
 assert light.value[".ui-card"].background = "#f6f8fa"
@@ -243,7 +243,7 @@ loop name over [".ui-button", ".ui-icon-button", ".ui-tabs", ".ui-tab", ".ui-tab
 
 | ── From To Do (tickets 350, 353–355) ──────────────────
 
-send UiSegmented { label = "Priority", items = [{ label = "High", click = { _class = "Picked", value = "High" }, picked = true, dot = "#eab308" }, { label = "Low", click = "PickLow", picked = false, dot = null }] } to this get seg
+send UiSegmented { label = "Priority", items = [{ label = "High", click = { _class = "Picked", value = "High" }, picked = true, dot = "#eab308" }, { label = "Low", click = "PickLow", picked = false, dot = null }] } to ui_gene get seg
 assert seg.value.attrs = { class = "ui-seg", role = "group", "aria-label" = "Priority" }
 assert seg.value.children[0].attrs.class = "ui-seg-option picked"
 assert seg.value.children[0].attrs["aria-pressed"] = "true"
@@ -252,14 +252,14 @@ assert seg.value.children[0].children[1] = "High"
 assert seg.value.children[1].children = ["Low"]
 assert seg.value.children[1].on.click = "PickLow"
 
-send UiToast { text = "✓ Saved", tone = "ok" } to this get toast
+send UiToast { text = "✓ Saved", tone = "ok" } to ui_gene get toast
 assert toast.value = { tag = "div", attrs = { class = "ui-toast ok", role = "status" }, children = ["✓ Saved"] }
 
-send UiMenuButton { label = "More for this task", open = true, click = "ToggleMenu" } to this get more
+send UiMenuButton { label = "More for this task", open = true, click = "ToggleMenu" } to ui_gene get more
 assert more.value.attrs["aria-expanded"] = "true"
 assert more.value.attrs["aria-haspopup"] = "menu"
 assert more.value.on.click = "ToggleMenu"
-send UiMenu { label = "This task", items = [{ label = "Duplicate", click = "Dup", danger = false, icon = null }, { label = "Delete task", click = { _class = "AskDelete", id = 7 }, danger = true, icon = "bin" }], close = "CloseMenu", place = "above-start" } to this get menu
+send UiMenu { label = "This task", items = [{ label = "Duplicate", click = "Dup", danger = false, icon = null }, { label = "Delete task", click = { _class = "AskDelete", id = 7 }, danger = true, icon = "bin" }], close = "CloseMenu", place = "above-start" } to ui_gene get menu
 assert menu.value[0].on.click = "CloseMenu"
 assert menu.value[1].attrs.class = "ui-menu above start"
 assert menu.value[1].attrs.role = "menu"
@@ -268,89 +268,89 @@ assert (menu.value[1].children[1] as Styled).attrs.class = "ui-menu-item danger"
 assert ((menu.value[1].children[1] as Holder).children[0] as Object).tag = "svg"
 assert (menu.value[1].children[1] as Pressed).on.click = { _class = "AskDelete", id = 7 }
 | One that leads to another application is a link.
-send UiMenu { label = "This file", items = [{ label = "Open in Drive", click = null, href = "/drive/files/f1", danger = false, icon = "folder" }], close = "CloseMenu", place = "below-end" } to this get leads
+send UiMenu { label = "This file", items = [{ label = "Open in Drive", click = null, href = "/drive/files/f1", danger = false, icon = "folder" }], close = "CloseMenu", place = "below-end" } to ui_gene get leads
 assert (leads.value[1].children[0] as Object).tag = "a"
 assert (leads.value[1].children[0] as Styled).attrs.href = "/drive/files/f1"
 
-send UiAddButton { label = "Photo", icon = "camera", click = "AttachPhoto" } to this get add_photo
+send UiAddButton { label = "Photo", icon = "camera", click = "AttachPhoto" } to ui_gene get add_photo
 assert add_photo.value.attrs.class = "ui-add"
 assert (add_photo.value.children[0] as Object).tag = "svg"
 assert add_photo.value.children[1] = "Photo"
-send UiAddButton { label = "+ Add tag", icon = null, click = "AddTag" } to this get add_tag
+send UiAddButton { label = "+ Add tag", icon = null, click = "AddTag" } to ui_gene get add_tag
 assert add_tag.value.children = ["+ Add tag"]
 
-send UiSearchField { value = "", placeholder = "Search tags", label = "Search tags", change = "Typed", clear = "Cleared" } to this get search_empty
+send UiSearchField { value = "", placeholder = "Search tags", label = "Search tags", change = "Typed", clear = "Cleared" } to ui_gene get search_empty
 assert search_empty.value.attrs.class = "ui-search"
 assert search_empty.value.children[1].attrs.type = "search"
 assert search_empty.value.children[1].on.input = "Typed"
 | Nothing typed: no ×.
 assert search_empty.value.children = [search_empty.value.children[0], search_empty.value.children[1]]
-send UiSearchField { value = "re", placeholder = null, label = "Search tags", change = "Typed", clear = "Cleared" } to this get search_typed
+send UiSearchField { value = "re", placeholder = null, label = "Search tags", change = "Typed", clear = "Cleared" } to ui_gene get search_typed
 assert search_typed.value.children[1].attrs.value = "re"
 assert search_typed.value.children[2].on.click = "Cleared"
 
-send UiSheet { title = "Add tags", body = ["rows"], foot = ["done"], close = "CloseSheet" } to this get sheet
+send UiSheet { title = "Add tags", body = ["rows"], foot = ["done"], close = "CloseSheet" } to ui_gene get sheet
 assert sheet.value.attrs.class = "ui-overlay ui-sheet-overlay"
 assert sheet.value.children[0].on.click = "CloseSheet"
 assert sheet.value.children[1].attrs.role = "dialog"
 assert sheet.value.children[1].children[2] = { tag = "div", attrs = { class = "ui-sheet-body" }, children = ["rows"] }
 assert sheet.value.children[1].children[3].children = ["done"]
 
-send UiListRow { lead = null, text = "Export bank statements", note = "", trail = "1", click = { _class = "Open", id = 1 } } to this get row
+send UiListRow { lead = null, text = "Export bank statements", note = "", trail = "1", click = { _class = "Open", id = 1 } } to ui_gene get row
 assert row.value.tag = "button"
 assert row.value.attrs.class = "ui-row pressable"
 assert (row.value.children[0].children[0] as Holder).children = ["Export bank statements"]
 assert row.value.children[1].children = ["1"]
-send UiListAdd { label = "Add a subtask", click = "AddStep" } to this get add_row
+send UiListAdd { label = "Add a subtask", click = "AddStep" } to ui_gene get add_row
 assert add_row.value.attrs.class = "ui-row ui-row-add"
-send UiList { rows = [row.value, add_row.value] } to this get list
+send UiList { rows = [row.value, add_row.value] } to ui_gene get list
 assert list.value.attrs.class = "ui-list"
 
-send UiPill { path = "Work › ", label = "Reports", remove = { _class = "ToggleTag", path = "Work/Reports" }, remove_label = "Remove tag Reports" } to this get pill
+send UiPill { path = "Work › ", label = "Reports", remove = { _class = "ToggleTag", path = "Work/Reports" }, remove_label = "Remove tag Reports" } to ui_gene get pill
 assert pill.value.children[0].children[0] = { tag = "span", attrs = { class = "ui-pill-path" }, children = ["Work › "] }
 assert pill.value.children[1].attrs["aria-label"] = "Remove tag Reports"
-send UiPill { path = null, label = "Health", remove = null, remove_label = null } to this get bare_pill
+send UiPill { path = null, label = "Health", remove = null, remove_label = null } to ui_gene get bare_pill
 assert bare_pill.value.children = [{ tag = "span", attrs = { class = "ui-pill-name" }, children = ["Health"] }]
 
 | The filter pill: name and count reopen the picking page, × lets go.
-send UiFilterPill { label = "Life", count = 4, open = "OpenCategories", open_label = "Change category", clear = "ClearCategory", clear_label = "Remove category filter" } to this get filter
+send UiFilterPill { label = "Life", count = 4, open = "OpenCategories", open_label = "Change category", clear = "ClearCategory", clear_label = "Remove category filter" } to ui_gene get filter
 assert filter.value.attrs.class = "ui-filter-pill"
 assert filter.value.children[0].attrs = { class = "ui-filter-pill-name", type = "button", "aria-label" = "Change category" }
 assert (filter.value.children[0].on as Object).click = "OpenCategories"
 assert filter.value.children[0].children = [{ tag = "strong", children = ["Life"] }, { tag = "span", attrs = { class = "ui-filter-pill-count" }, children = ["4"] }]
 assert (filter.value.children[1] as Styled).attrs["aria-label"] = "Remove category filter"
 assert (filter.value.children[1] as Pressed).on.click = "ClearCategory"
-send UiFilterPill { label = "Work", count = null, open = null, open_label = null, clear = null, clear_label = null } to this get bare_filter
+send UiFilterPill { label = "Work", count = null, open = null, open_label = null, clear = null, clear_label = null } to ui_gene get bare_filter
 assert bare_filter.value.children = [{ tag = "button", attrs = { class = "ui-filter-pill-name", type = "button" }, on = {}, children = [{ tag = "strong", children = ["Work"] }] }]
 
 | The avatar: the letter, a picture over it, and the large size.
-send UiAvatar { letter = "F", picture = "", size = "" } to this get face
+send UiAvatar { letter = "F", picture = "", size = "" } to ui_gene get face
 assert face.value = { tag = "span", attrs = { class = "ui-avatar" }, children = [{ tag = "span", attrs = { "aria-hidden" = "true" }, children = ["F"] }] }
-send UiAvatar { letter = "F", picture = "/me.jpg", size = "large" } to this get photo_face
+send UiAvatar { letter = "F", picture = "/me.jpg", size = "large" } to ui_gene get photo_face
 assert photo_face.value.attrs.class = "ui-avatar large"
 assert photo_face.value.children[0].tag = "img"
 assert photo_face.value.children[0].attrs.src = "/me.jpg"
-send UiAvatar { letter = null, picture = null, size = null } to this get nobody
+send UiAvatar { letter = null, picture = null, size = null } to ui_gene get nobody
 assert nobody.value.children[0].children = ["?"]
 
 | The shell's icons are the gene's.
-send UiIcon { name = "apps" } to this get apps_icon
+send UiIcon { name = "apps" } to ui_gene get apps_icon
 assert apps_icon.value.tag = "svg"
-send UiIcon { name = "filter" } to this get filter_icon
+send UiIcon { name = "filter" } to ui_gene get filter_icon
 assert filter_icon.value.tag = "svg"
 
-send UiPageHead { title = "Tags", note = "8 tags", action = "edit" } to this get page_head
+send UiPageHead { title = "Tags", note = "8 tags", action = "edit" } to ui_gene get page_head
 assert page_head.value.children[0].children = [{ tag = "h1", attrs = { class = "ui-page-title" }, children = ["Tags"] }, "edit"]
 assert page_head.value.children[1].children = ["8 tags"]
 
 | Every new class has its rule, in both themes.
 send UseTheme { name = "dark" } to this
-send UiBaseStyles to this get sheet_dark
+send UiBaseStyles to ui_gene get sheet_dark
 assert sheet_dark.value[".ui-seg-option.picked, .ui-seg-option.picked:hover"] ≠ null
 assert sheet_dark.value[".ui-menu-item.danger"].color = "#f85149"
 assert sheet_dark.value[".ui-add"]["border"] = "1px dashed #30363d"
 send UseTheme { name = "light" } to this
-send UiBaseStyles to this get sheet_light
+send UiBaseStyles to ui_gene get sheet_light
 | Adding carries no colour, and neither does a filter that is on (2026-12-19).
 assert sheet_light.value[".ui-add"].color = "#1f2328"
 assert sheet_light.value[".ui-add:hover"].background = "#eaeef2"
@@ -361,13 +361,13 @@ send UseTheme { name = "dark" } to this
 
 | ── Screens (2026-11-27) ───────────────────────────────
 
-send UiPageNarrow { children = ["x"] } to this get narrow
+send UiPageNarrow { children = ["x"] } to ui_gene get narrow
 assert narrow.value = { tag = "main", attrs = { class = "ui-page narrow" }, children = ["x"] }
-send UiToolbar { children = ["search"] } to this get toolbar
+send UiToolbar { children = ["search"] } to ui_gene get toolbar
 assert toolbar.value.attrs.class = "ui-toolbar"
 
-send UiIcon { name = "folder" } to this get folder_icon
-send UiItemCard { lead = folder_icon.value, title = "Belgeler", meta = "3 files", stripe = null, trail = "›", click = { _class = "OpenFolder", value = "f1" } } to this get folder_card
+send UiIcon { name = "folder" } to ui_gene get folder_icon
+send UiItemCard { lead = folder_icon.value, title = "Belgeler", meta = "3 files", stripe = null, trail = "›", click = { _class = "OpenFolder", value = "f1" } } to ui_gene get folder_card
 assert folder_card.value.tag = "button"
 assert folder_card.value.attrs.class = "ui-item"
 assert (folder_card.value.on as Object).click = { _class = "OpenFolder", value = "f1" }
@@ -376,63 +376,63 @@ assert (folder_card.value.children[1].children[0] as Holder).children = ["Belgel
 assert (folder_card.value.children[1].children[1] as Holder).children = ["3 files"]
 assert folder_card.value.children[2].children = ["›"]
 | An icon by its name; any other word stays the word.
-send UiItemCard { lead = "folder", title = "Belgeler", meta = null, stripe = null, trail = null, click = null } to this get named_card
+send UiItemCard { lead = "folder", title = "Belgeler", meta = null, stripe = null, trail = null, click = null } to ui_gene get named_card
 assert named_card.value.children[0].children = [folder_icon.value]
-send UiItemCard { lead = "▶", title = "Play", meta = null, stripe = null, trail = null, click = null } to this get worded_card
+send UiItemCard { lead = "▶", title = "Play", meta = null, stripe = null, trail = null, click = null } to ui_gene get worded_card
 assert worded_card.value.children[0].children = ["▶"]
-send UiItemCard { lead = null, title = "Buy milk", meta = ["High", " · 2 days late"], stripe = "warn", trail = null, click = null } to this get task_card
+send UiItemCard { lead = null, title = "Buy milk", meta = ["High", " · 2 days late"], stripe = "warn", trail = null, click = null } to ui_gene get task_card
 assert task_card.value.tag = "div"
 assert task_card.value.attrs.class = "ui-item stripe-warn"
 assert (task_card.value.children[0].children[1] as Holder).children = ["High", " · 2 days late"]
 
-send UiFab { label = "Add", open = false, click = "ToggleDial" } to this get fab
+send UiFab { label = "Add", open = false, click = "ToggleDial" } to ui_gene get fab
 assert fab.value.attrs.class = "ui-fab"
 assert fab.value.attrs["aria-expanded"] = "false"
-send UiFab { label = "Add", open = true, click = "ToggleDial" } to this get fab_open
+send UiFab { label = "Add", open = true, click = "ToggleDial" } to ui_gene get fab_open
 assert fab_open.value.attrs["aria-expanded"] = "true"
-send UiDial { label = "Add", items = [{ label = "Upload files", icon = "upload", click = "Upload" }, { label = "New folder", icon = "folder", click = "NewFolder" }], close = "CloseDial" } to this get dial
+send UiDial { label = "Add", items = [{ label = "Upload files", icon = "upload", click = "Upload" }, { label = "New folder", icon = "folder", click = "NewFolder" }], close = "CloseDial" } to ui_gene get dial
 assert dial.value[0].on.click = "CloseDial"
 assert dial.value[1].attrs.class = "ui-dial"
 assert dial.value[1].children[1].on.click = "NewFolder"
 assert dial.value[1].children[1].children[1].children = ["New folder"]
 
-send UiPathLine { crumbs = [{ label = "Drive", click = { _class = "OpenFolder", value = "" } }], here = "2026", action = null } to this get path
+send UiPathLine { crumbs = [{ label = "Drive", click = { _class = "OpenFolder", value = "" } }], here = "2026", action = null } to ui_gene get path
 assert path.value.tag = "nav"
 assert path.value.children[0].on.click = { _class = "OpenFolder", value = "" }
 assert path.value.children[2].children = ["2026"]
-send UiPathLine { crumbs = [], here = "Fotoğraflar", action = "menu" } to this get path_menu
+send UiPathLine { crumbs = [], here = "Fotoğraflar", action = "menu" } to ui_gene get path_menu
 assert path_menu.value.children[1].children = ["menu"]
 
-send UiItemPage { title = "letter.pdf", body = ["preview"], foot = ["more"] } to this get item_page
+send UiItemPage { title = "letter.pdf", body = ["preview"], foot = ["more"] } to ui_gene get item_page
 assert item_page.value.attrs.class = "ui-item-page"
 assert item_page.value.children[0].children = ["letter.pdf"]
 assert item_page.value.children[2].children = ["more"]
 
 send UseTheme { name = "dark" } to this
-send UiBaseStyles to this get screen_rules
+send UiBaseStyles to ui_gene get screen_rules
 assert screen_rules.value[".ui-page.narrow"].width = "min(100%, 40rem)"
 assert screen_rules.value[".ui-item.stripe-warn"]["border-left-color"] = "#d29922"
 assert screen_rules.value[".ui-fab"].background = "#161b22"
 
-send UiTitleField { value = "letter.pdf", label = "Name", change = "NameTyped", rows = 2 } to this get title_field
+send UiTitleField { value = "letter.pdf", label = "Name", change = "NameTyped", rows = 2 } to ui_gene get title_field
 assert title_field.value.tag = "textarea"
 assert title_field.value.attrs.rows = "2"
 assert title_field.value.on.input = "NameTyped"
 assert title_field.value.children = ["letter.pdf"]
-send UiItemPage { title = title_field.value, body = [], foot = [] } to this get editable_page
+send UiItemPage { title = title_field.value, body = [], foot = [] } to ui_gene get editable_page
 assert editable_page.value.children[0].tag = "textarea"
-send UiBaseStyles to this get title_rules
+send UiBaseStyles to ui_gene get title_rules
 assert title_rules.value[".ui-title-field"]["font-size"] = "1.375rem"
 
-send UiPathLine { crumbs = [{ label = "Drive", click = "Top" }, { label = "Belgeler", click = "Up" }], here = "", action = null } to this get item_path
+send UiPathLine { crumbs = [{ label = "Drive", click = "Top" }, { label = "Belgeler", click = "Up" }], here = "", action = null } to ui_gene get item_path
 assert item_path.value.children[0].children = ["Drive"]
 assert item_path.value.children[1].children = ["›"]
 assert item_path.value.children[2].children = ["Belgeler"]
 assert item_path.value.children[3] = null
-send UiIcon { name = "download" } to this get down
+send UiIcon { name = "download" } to ui_gene get down
 assert down.value.tag = "svg"
 
-send UiActionSheet { title = "old.txt", note = "In the trash", actions = [{ label = "Restore", click = { _class = "Restore", id = 1 }, danger = false }, { label = "Delete for good", click = "AskForever", danger = true }], no = "CloseActions" } to this get acts
+send UiActionSheet { title = "old.txt", note = "In the trash", actions = [{ label = "Restore", click = { _class = "Restore", id = 1 }, danger = false }, { label = "Delete for good", click = "AskForever", danger = true }], no = "CloseActions" } to ui_gene get acts
 assert acts.value.children[0].on.click = "CloseActions"
 sheet_card = acts.value.children[1].children[1]
 assert (sheet_card.children[0].children[0] as Holder).children = ["old.txt"]
@@ -444,7 +444,7 @@ assert acts.value.children[1].children[2] = null
 
 | Held: a row's quick actions — the name and its note, a row of tiles
 | per pick (the true one lit), then Open as a line.
-send UiQuickSheet { title = "Water the plants", note = "To do · due today", actions = [{ label = "Open task", click = { _class = "QuickOpen", id = 7 }, icon = { tag = "svg", children = [] } }], picks = [{ label = "Status", items = [{ label = "To do", click = "A", picked = true, icon = { tag = "svg", children = [] }, sub = null }, { label = "Done", click = "B", picked = false, icon = null, sub = "Mon 30" }] }], no = "QuickClose" } to this get quick
+send UiQuickSheet { title = "Water the plants", note = "To do · due today", actions = [{ label = "Open task", click = { _class = "QuickOpen", id = 7 }, icon = { tag = "svg", children = [] } }], picks = [{ label = "Status", items = [{ label = "To do", click = "A", picked = true, icon = { tag = "svg", children = [] }, sub = null }, { label = "Done", click = "B", picked = false, icon = null, sub = "Mon 30" }] }], no = "QuickClose" } to ui_gene get quick
 assert quick.value.children[0].on.click = "QuickClose"
 assert quick.value.children[1].attrs.class = "ui-confirm ui-actions ui-quick"
 quick_card = quick.value.children[1].children[1]
@@ -466,17 +466,17 @@ assert quick_card.children[2].children[1].children = ["Open task"]
 assert quick_card.children[2].children[2].children = ["›"]
 
 | A held row keeps its tap and its class, and gains the hold.
-send UiHold { node = { tag = "li", attrs = { class = "task" }, on = { click = "Tap" }, children = [] }, hold = { _class = "Held", id = 7 } } to this get held
+send UiHold { node = { tag = "li", attrs = { class = "task" }, on = { click = "Tap" }, children = [] }, hold = { _class = "Held", id = 7 } } to ui_gene get held
 assert held.value.attrs.class = "task ui-holdable"
 assert (held.value.on as Object).click = "Tap"
 assert (held.value.on as Object).longpress = { _class = "Held", id = 7 }
-send UiHold { node = { tag = "div", attrs = {}, children = [] }, hold = "Held" } to this get bare_row
+send UiHold { node = { tag = "div", attrs = {}, children = [] }, hold = "Held" } to ui_gene get bare_row
 assert bare_row.value.attrs.class = "ui-holdable"
 assert (bare_row.value.on as Object).longpress = "Held"
 
 | ── From the shell (ticket 423) ────────────────────────
 
-send UiBaseStyles to this get shell_styles
+send UiBaseStyles to ui_gene get shell_styles
 loop name over [".ui-filter-pill", ".ui-filter-pill-name", ".ui-filter-pill-count", ".ui-filter-pill-x", ".ui-icon-button.on", ".ui-avatar", ".ui-avatar.large", ".ui-avatar img"]
     assert shell_styles.value[name] ∈ Object
 assert shell_styles.value[".ui-avatar"].background = "#2f81f7"

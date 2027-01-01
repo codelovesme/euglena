@@ -101,8 +101,8 @@
 | `styles = base.value + { its own rules }`. Every class is `ui-…`, so an
 | application's own `.button` or `.chip` keeps working while it moves over.
 |
-| **Prefixed.** A gene's handlers join the program's one table, so every
-| handler here is `Ui…` (the outbox once clashed with auth's `Rejected`).
+| **Prefixed.** Every handler here is `Ui…`, so that a press or an event of
+| the application's never has the name of one.
 |
 | Where the look comes from: To Do and Home, which set it (owner,
 | 2026-10-01/02) — segmented tabs and chips with the chosen one raised in
@@ -1007,8 +1007,8 @@ UiPage { children ∈ Array } =>
 | Every rule the classes above need, in the reader's theme. Asked on every
 | draw, like `Palette`, so a theme chosen in the shell follows at once.
 UiBaseStyles =>
-    send Palette to this get c
-    send Metrics to this get m
+    send Palette to palette_gene get c
+    send Metrics to palette_gene get m
     focus = "2px solid " + c.accent
     return Node {
         value = {

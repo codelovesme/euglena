@@ -3,7 +3,7 @@
 | way a person would. `Palette` is stubbed here rather than linked: the
 | real one reads the theme from a browser's storage, and there is none.
 
-link "../diagram.gene.code"
+link "../diagram.gene.code" as diagram_gene
 
 type Holder = { children ∈ Array, … }
 
@@ -15,7 +15,7 @@ send DiagramFlow { steps = [
     { label = "filter", ms = 20, ok = true, count = 26 }
     { label = "value", ms = 65000, ok = false, note = "the model did not answer" }
     { label = "store", ms = 0, ok = null }
-] } to this get d
+] } to diagram_gene get d
 
 assert d ∈ Node
 assert d.value.tag = "div"

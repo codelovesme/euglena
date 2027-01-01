@@ -18,8 +18,8 @@
 | would not appear. A row of flex boxes with an arrow glyph between them is
 | what a reader sees as a flowchart, and it wraps on a phone.
 |
-| Every handler here begins with `Diagram`, since a gene's handlers join
-| the program's one table. Needs the `palette` gene (for `Palette`).
+| Every handler here begins with `Diagram`. Needs the `palette` gene (for
+| `Palette`).
 
 | ---------------------------------------------------------------------------
 | The flow
@@ -28,7 +28,7 @@
 type DiagramStep = { label ∈ Any, ms ∈ Any, ok ∈ Any, note ∈ Any, count ∈ Any, … }
 
 DiagramFlow { steps ∈ Array of DiagramStep ∪ Null } =>
-    send Palette to this get c
+    send Palette to palette_gene get c
     | The longest step sets the scale; the rest are its fractions, with a
     | floor so a two-millisecond step is still a box a finger can find.
     longest = 0

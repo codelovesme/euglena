@@ -3,20 +3,20 @@
 
 link "support/ai_time_store.so" as store
 link "support/ai_time_auth.so" as server
-link "../aitime.gene.code"
+link "../aitime.gene.code" as aitime_gene
 
 | Without a sign-in it is noted, not told, and nobody is held back.
-send AiTimeOpen { app = "mike", secret = "", classes = ["Ask"] } to this
-send AiTimeNote { owner = "ada@test", seconds = 1.5, began_at = null } to this get noted
+send AiTimeOpen { app = "mike", secret = "", classes = ["Ask"] } to aitime_gene
+send AiTimeNote { owner = "ada@test", seconds = 1.5, began_at = null } to aitime_gene get noted
 assert noted.seconds = 1.5
-send AiTimeTell to this get told
+send AiTimeTell to aitime_gene get told
 assert told.count = 0
-send AiTimeOf { owner = "ada@test" } to this get free
+send AiTimeOf { owner = "ada@test" } to aitime_gene get free
 assert free.allowed
 
 | Signed in: declared at once; what is still gathered waits its minute.
-send AiTimeOpen { app = "mike", secret = "right", classes = ["Ask"] } to this
-send AiTimeTell to this get told_2
+send AiTimeOpen { app = "mike", secret = "right", classes = ["Ask"] } to aitime_gene
+send AiTimeTell to aitime_gene get told_2
 assert told_2.count = 0
 send Seen to server get seen
 declared ∈ Array of { name ∈ String, shared ∈ Boolean, classes ∈ Array, … } = seen.declared
@@ -26,24 +26,24 @@ assert declared[0].classes = ["Ask"]
 assert seen.uses = []
 
 | Two answers are one use; one without the server's word is timed here.
-send AiTimeNote { owner = "ada@test", seconds = 2, began_at = 5 } to this
+send AiTimeNote { owner = "ada@test", seconds = 2, began_at = 5 } to aitime_gene
 send Timestamp to core get now
-send AiTimeNote { owner = "bob@test", seconds = null, began_at = now.value - 7 } to this get timed
+send AiTimeNote { owner = "bob@test", seconds = null, began_at = now.value - 7 } to aitime_gene get timed
 assert timed.seconds ≥ 7
-send AiTimeNote { owner = "", seconds = 4, began_at = null } to this get nobody
+send AiTimeNote { owner = "", seconds = 4, began_at = null } to aitime_gene get nobody
 assert nobody.seconds = 0
 
 | An auth that is away is told later, and once.
-send AiTimeGather { seconds = 0 } to this
+send AiTimeGather { seconds = 0 } to aitime_gene
 send Away { away = true } to server
-send AiTimeTell to this get told_3
+send AiTimeTell to aitime_gene get told_3
 assert told_3.count = 0
-send AiTimeOf { owner = "ada@test" } to this get unknown
+send AiTimeOf { owner = "ada@test" } to aitime_gene get unknown
 assert unknown.allowed
 send Away { away = false } to server
-send AiTimeTell to this get told_4
+send AiTimeTell to aitime_gene get told_4
 assert told_4.count = 2
-send AiTimeTell to this get told_5
+send AiTimeTell to aitime_gene get told_5
 assert told_5.count = 0
 send Seen to server get seen_2
 assert seen_2.uses[0].subject = "ada@test"
@@ -53,26 +53,26 @@ assert seen_2.uses[1].subject = "bob@test"
 | Whether anything is left, asked once a minute at most, and again after
 | a use was told.
 send Spent { owner = "ada@test" } to server
-send AiTimeOf { owner = "ada@test" } to this get none
+send AiTimeOf { owner = "ada@test" } to aitime_gene get none
 assert not none.allowed
-send AiTimeOf { owner = "ada@test" } to this get none_2
+send AiTimeOf { owner = "ada@test" } to aitime_gene get none_2
 assert not none_2.allowed
 send Seen to server get seen_3
 assert seen_3.asked = 1
-send AiTimeOf { owner = "bob@test" } to this get some
+send AiTimeOf { owner = "bob@test" } to aitime_gene get some
 assert some.allowed
-send AiTimeNote { owner = "ada@test", seconds = 1, began_at = null } to this
-send AiTimeTell to this
-send AiTimeOf { owner = "ada@test" } to this
+send AiTimeNote { owner = "ada@test", seconds = 1, began_at = null } to aitime_gene
+send AiTimeTell to aitime_gene
+send AiTimeOf { owner = "ada@test" } to aitime_gene
 send Seen to server get seen_4
 assert seen_4.asked = 3
 
 | An account that is gone is auth's last word; one forgotten is not told.
-send AiTimeNote { owner = "gone@test", seconds = 1, began_at = null } to this
-send AiTimeNote { owner = "bob@test", seconds = 1, began_at = null } to this
-send AiTimeForget { owner = "bob@test" } to this get forgotten
+send AiTimeNote { owner = "gone@test", seconds = 1, began_at = null } to aitime_gene
+send AiTimeNote { owner = "bob@test", seconds = 1, began_at = null } to aitime_gene
+send AiTimeForget { owner = "bob@test" } to aitime_gene get forgotten
 assert forgotten ∈ AiTimeForgotten
-send AiTimeTell to this get told_6
+send AiTimeTell to aitime_gene get told_6
 assert told_6.count = 1
 send Find { collection = "ai_time" } to store get left
 assert left.items = []

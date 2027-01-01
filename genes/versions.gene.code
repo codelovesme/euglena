@@ -20,8 +20,9 @@
 | version, with `VersionsMark`. Only an active, enabled version should run.
 |
 | **It keeps nothing itself.** Where a program's versions live (a database
-| row, a file, storage) is the application's, and so is loading one. Two
-| handlers are the application's to write, and this gene calls both:
+| row, a file, storage) is the application's, and so is loading one. The
+| application says it in a gene of its own called
+| `src/versions_store.gene.code`, which this one asks:
 |
 |   VersionsRead { name } → VersionsHeld { versions }
 |       every version of the name, oldest first; [] when there are none
@@ -31,9 +32,7 @@
 | Either answers `VersionsFailed { reason }` when the store cannot be
 | reached, and the handler that asked answers the same.
 |
-| Every handler here begins with `Versions`, and so do the application's
-| two, because a gene's handlers join the one program-wide table. It needs
-| no alias: the time comes from `core`.
+| It needs no alias: the time comes from `core`.
 
 | ---------------------------------------------------------------------------
 | Saving, restoring
@@ -52,7 +51,7 @@ VersionsSave { name ∈ Any, source ∈ Any, enabled ∈ Boolean ∪ Null } =>
         return VersionsFailed { reason = "a stored program needs its source" }
     on = true
     if enabled = false, on = false
-    send VersionsRead { name = name } to this get held
+    send VersionsRead { name = name } to versions_store_gene get held
     if held ∈ Exception or held ∉ VersionsHeld
         send VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
@@ -63,7 +62,7 @@ VersionsSave { name ∈ Any, source ∈ Any, enabled ∈ Boolean ∪ Null } =>
         if one.version ≥ next, next = one.version + 1
         kept += [one + { active = false }]
     kept += [{ name = name, version = next, source = source, created_at = now.value, active = true, enabled = on, broken = "" }]
-    send VersionsWrite { name = name, versions = kept } to this get wrote
+    send VersionsWrite { name = name, versions = kept } to versions_store_gene get wrote
     if wrote ∈ Exception or wrote ∉ VersionsWritten
         send VersionsCouldNot { doing = "kept", name = name, answer = wrote } to this get failed
         return failed
@@ -84,7 +83,7 @@ VersionsRestore { name ∈ String, version ∈ Number } =>
 
 | Every version of a program, oldest first.
 VersionsOf { name ∈ String } =>
-    send VersionsRead { name = name } to this get held
+    send VersionsRead { name = name } to versions_store_gene get held
     if held ∈ Exception or held ∉ VersionsHeld
         send VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
@@ -92,7 +91,7 @@ VersionsOf { name ∈ String } =>
 
 | One version of a program, by number.
 VersionsOne { name ∈ String, version ∈ Number } =>
-    send VersionsRead { name = name } to this get held
+    send VersionsRead { name = name } to versions_store_gene get held
     if held ∈ Exception or held ∉ VersionsHeld
         send VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
@@ -130,7 +129,7 @@ VersionsDelete { name ∈ String } =>
 | One version active again, without a new one: `version`, or the newest
 | when it is 0.
 VersionsActivate { name ∈ String, version ∈ Any } =>
-    send VersionsRead { name = name } to this get held
+    send VersionsRead { name = name } to versions_store_gene get held
     if held ∈ Exception or held ∉ VersionsHeld
         send VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
@@ -152,7 +151,7 @@ VersionsActivate { name ∈ String, version ∈ Any } =>
 | Only `version` active, or none when it is 0. Answers
 | `VersionsActivated { name, active, was }`.
 VersionsMakeActive { name ∈ String, version ∈ Number } =>
-    send VersionsRead { name = name } to this get held
+    send VersionsRead { name = name } to versions_store_gene get held
     if held ∈ Exception or held ∉ VersionsHeld
         send VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
@@ -162,7 +161,7 @@ VersionsMakeActive { name ∈ String, version ∈ Number } =>
         if one.active = true, was = one.version
         kept += [one + { active = one.version = version }]
     if was ≠ version
-        send VersionsWrite { name = name, versions = kept } to this get wrote
+        send VersionsWrite { name = name, versions = kept } to versions_store_gene get wrote
         if wrote ∈ Exception or wrote ∉ VersionsWritten
             send VersionsCouldNot { doing = "kept", name = name, answer = wrote } to this get failed
             return failed
@@ -171,7 +170,7 @@ VersionsMakeActive { name ∈ String, version ∈ Number } =>
 | Set `enabled` and/or `broken` on the active version; a field left out is
 | left as it is. `VersionsMissing` when no version is active.
 VersionsMark { name ∈ String, enabled ∈ Boolean ∪ Null, broken ∈ String ∪ Null } =>
-    send VersionsRead { name = name } to this get held
+    send VersionsRead { name = name } to versions_store_gene get held
     if held ∈ Exception or held ∉ VersionsHeld
         send VersionsCouldNot { doing = "read", name = name, answer = held } to this get failed
         return failed
@@ -188,7 +187,7 @@ VersionsMark { name ∈ String, enabled ∈ Boolean ∪ Null, broken ∈ String 
         kept += [changed]
     if marked = null
         return VersionsMissing { name = name, version = 0 }
-    send VersionsWrite { name = name, versions = kept } to this get wrote
+    send VersionsWrite { name = name, versions = kept } to versions_store_gene get wrote
     if wrote ∈ Exception or wrote ∉ VersionsWritten
         send VersionsCouldNot { doing = "kept", name = name, answer = wrote } to this get failed
         return failed

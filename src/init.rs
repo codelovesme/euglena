@@ -198,9 +198,8 @@ fn manifest_template(name: &str, web: bool, service: bool) -> String {
 fn nucleus_gene_template() -> &'static str {
     r#"| Nucleus gene — the cell's boot handler.
 |
-| Any src/*.gene.code file is linked into the app automatically. Handlers
-| defined here join one program-wide dispatch table, so a gene is just a
-| file that answers particles.
+| Any src/*.gene.code file is linked into the app automatically, under its
+| file's name: another gene sends to this one with `to nucleus_gene`.
 
 gene_name = "nucleus"
 
@@ -291,9 +290,10 @@ fn dockerignore_template(name: &str) -> String {
 fn web_gene_template() -> &'static str {
     r##"| Nucleus gene — the cell's boot handler, and the page.
 |
-| Any src/*.gene.code file is linked into the app automatically. Handlers
-| defined here join one program-wide dispatch table, and they see this file's
-| top level — which is where an application's own state belongs.
+| Any src/*.gene.code file is linked into the app automatically, under its
+| file's name: another gene sends to this one with `to nucleus_gene`. The
+| handlers see this file's top level, which is where an application's own
+| state belongs.
 
 clicks = 0
 
@@ -350,9 +350,9 @@ fn test_fixture_template() -> &'static str {
     r#"| A starter fixture for `euglena test`. Fixtures run in place, from
 | tests/, so a gene under src/ is linked with a relative path.
 
-link "../src/nucleus.gene.code"
+link "../src/nucleus.gene.code" as nucleus_gene
 
-send EuglenaHasBeenBorn { cell_name = "test" } to this get born
+send EuglenaHasBeenBorn { cell_name = "test" } to nucleus_gene get born
 assert born ∈ Alive
 assert born.cell_name = "test"
 "#
@@ -363,9 +363,9 @@ fn service_fixture_template() -> &'static str {
 | tests/, so a gene under src/ is linked with a relative path. It links the
 | handlers and not the server, so nothing listens while it runs.
 
-link "../src/nucleus.gene.code"
+link "../src/nucleus.gene.code" as nucleus_gene
 
-send Ping { value = 7 } to this get answer
+send Ping { value = 7 } to nucleus_gene get answer
 assert answer ∈ Pong
 assert answer.value = 7
 "#

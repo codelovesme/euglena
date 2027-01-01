@@ -281,8 +281,9 @@ since there is no lockfile row to read.
 ### Genes
 
 An organelle is `code`'s: a native artifact with an ABI, reached through an
-alias. A **gene** is euglena's: `.code` source whose handlers join the one
-program-wide table, exactly as `src/*.gene.code` do. So a shared palette, a
+alias. A **gene** is euglena's: `.code` source, linked into the program
+exactly as `src/*.gene.code` are, under its file's name:
+`send Palette to palette_gene get colours`. So a shared palette, a
 shared clock, a shared anything is written once and installed, rather than
 copied into every application that wants it.
 
@@ -304,8 +305,8 @@ cdlvsm euglena uninstall palette        # undeclare, unpin, remove
 `euglena install palette` means the gene.
 
 **Source, not a compiled artifact, and that is not a compromise.** A
-`.so`/`.a`/`.wasm` *is* a module: its handlers are reachable only through an
-alias, which is the one thing a gene must not have. Source also has no
+`.so`/`.a`/`.wasm` stands behind a wall of its own: what it needs of the
+application it would have to ask its host for. Source also has no
 per-platform matrix — one file serves a native build, a browser build and a
 held one alike.
 
@@ -315,13 +316,13 @@ The genes that ship today:
 |---|---|---|
 | `palette` | the workspace's colours, both themes, read from `ui:theme` | a `store` alias |
 | `diagram` | a flow of steps drawn as a `dom` value — boxes left to right joined by arrows, widths by duration, colours by outcome; Mermaid's flowchart look with nothing to parse | the `palette` gene (`Palette`); `DiagramFlow { steps } → Node { value, styles }` |
-| `outbox` | changes not yet at the service: a line sent one at a time, kept through no network and a reload, with one word — saving, saved, failed — for the toolbar | `store`, `json`, `clock`, `arrays` aliases (arrays supplies Length); `OutboxDeliver { item }` and `OutboxChanged` handlers; `OutboxDelivered` / `OutboxRejected` / `OutboxUndelivered { id }` called from wherever answers land |
+| `outbox` | changes not yet at the service: a line sent one at a time, kept through no network and a reload, with one word — saving, saved, failed — for the toolbar | `store`, `json`, `clock`, `arrays` aliases (arrays supplies Length); a gene of its own `src/outbox_sender.gene.code` that answers `OutboxDeliver { item }`; `OutboxChanged` is emitted for whoever draws it; `OutboxDelivered` / `OutboxRejected` / `OutboxUndelivered { id }` called from wherever answers land |
 | `ui` | the workspace's components — buttons, icon buttons, the bin that asks first, segmented tabs, chips, fields, cards with a meaning stripe, section heads, the status line, empty states, a dialog and a confirm popup, bars and sparklines — and `UiBaseStyles`, the one stylesheet for all of them; pure: values and presses in, a `dom` element out | the `palette` gene (`Palette`, `Metrics`); every handler `Ui…`; an app renders `styles = UiBaseStyles + its own` |
 | `where` | where the reader is — the place, the open page, a search — in one record of the application's, kept on the device per reader, so it opens again where it was left after the phone has thrown it away; a page added later is kept with it | `store`, `json` aliases; the application draws its page from that record alone and calls `WhereBack { app, start } → WhereWas { where }` as it wakes and `WhereKeep { app, where }` in its Draw |
-| `versions` | a stored program (a rule, a saved plasmid) keeps every version: saving adds one and deactivates the last, deleting deactivates, restoring makes an old source the new active version; each records `created_at` | no alias; `VersionsRead { name } → VersionsHeld { versions }` and `VersionsWrite { name, versions } → VersionsWritten` handlers over the application's own store |
+| `versions` | a stored program (a rule, a saved plasmid) keeps every version: saving adds one and deactivates the last, deleting deactivates, restoring makes an old source the new active version; each records `created_at` | no alias; `VersionsRead { name } → VersionsHeld { versions }` and `VersionsWrite { name, versions } → VersionsWritten` in a gene of the application's called `src/versions_store.gene.code` |
 
-A gene's handlers share the program's one table, so a gene owns a prefix
-(`Outbox…`) rather than a plain word an application is likely to have.
+A gene owns a prefix (`Outbox…`) rather than a plain word an application is
+likely to have: an event is heard by everyone who handles its name.
 
 Genes live in this repository (`genes/*.gene.code`), are published as release
 artifacts beside the CLI, and carry euglena's own version: an application
@@ -340,8 +341,8 @@ entry as a comment:
 
 ```
 | gene palette@0.3.0 sha256:81373a59b1c2
-link ".code/genes/palette/0.3.0/palette.gene.code"
-link "src/nucleus.gene.code"
+link ".code/genes/palette/0.3.0/palette.gene.code" as palette_gene
+link "src/nucleus.gene.code" as nucleus_gene
 ```
 
 That line is what makes a republished gene visible. Without it the entry
